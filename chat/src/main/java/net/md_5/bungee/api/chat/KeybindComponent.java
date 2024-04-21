@@ -4,13 +4,12 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lombok.ToString;
 
 @Getter
 @Setter
-@ToString
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = true)
+@ToStrOptions(name = "Keybind")
 public final class KeybindComponent extends BaseComponent
 {
 
@@ -19,6 +18,7 @@ public final class KeybindComponent extends BaseComponent
      * <br>
      * Will be replaced with the actual key the client is using.
      */
+    @ToStrOptions(showIfNull = true)
     private String keybind;
 
     /**

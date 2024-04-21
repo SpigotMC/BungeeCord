@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.ToString;
 
 /**
  * This component displays the score based on a player score on the scoreboard.
@@ -25,20 +24,22 @@ import lombok.ToString;
  */
 @Getter
 @Setter
-@ToString
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
+@ToStrOptions(name = "Score")
 public final class ScoreComponent extends BaseComponent
 {
 
     /**
      * The name of the entity whose score should be displayed.
      */
+    @ToStrOptions(showIfNull = true)
     private String name;
 
     /**
      * The internal name of the objective the score is attached to.
      */
+    @ToStrOptions(showIfNull = true)
     private String objective;
 
     /**

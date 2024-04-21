@@ -15,6 +15,7 @@ import net.md_5.bungee.api.ChatColor;
 @Setter
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
+@ToStrOptions(name = "Text")
 public final class TextComponent extends BaseComponent
 {
 
@@ -244,6 +245,7 @@ public final class TextComponent extends BaseComponent
     /**
      * The text of the component that will be displayed to the client
      */
+    @ToStrOptions(name = "t", showIfNull = true)
     private String text;
 
     /**
@@ -306,11 +308,5 @@ public final class TextComponent extends BaseComponent
         addFormat( builder );
         builder.append( text );
         super.toLegacyText( builder );
-    }
-
-    @Override
-    public String toString()
-    {
-        return "TextComponent{text=" + text + ", " + super.toString() + '}';
     }
 }
