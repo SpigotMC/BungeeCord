@@ -57,7 +57,7 @@ public class ProtocolConstants
     public static final int MINECRAFT_26_1 = 775;
     public static final int MINECRAFT_26_2 = 776;
     public static final int MINECRAFT_26_3 = 777;
-    public static final int MINECRAFT_26_4 = 1073742172;
+    public static final int MINECRAFT_26_4 = 1073742174;
     public static final List<String> SUPPORTED_VERSIONS;
     public static final List<Integer> SUPPORTED_VERSION_IDS;
 
