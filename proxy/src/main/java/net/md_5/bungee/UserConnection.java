@@ -10,7 +10,6 @@ import io.netty.util.internal.PlatformDependent;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
@@ -150,8 +150,12 @@ public final class UserConnection implements ProxiedPlayer
     @Getter
     @Setter
     private String lastCommandTabbed;
+    /**
+     * Boss bars of the proxy this player is viewing, only accessed in the
+     * event loop of this player.
+     */
     @Getter
-    private final Collection<BossBarHandle> bungeeBossBarHandles = new ArrayList<>();
+    private final Set<BossBarHandle> bossBarHandles = new HashSet<>();
     /*========================================================================*/
     @Getter
     private String displayName;

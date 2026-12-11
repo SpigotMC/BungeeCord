@@ -410,7 +410,7 @@ public class ServerConnector extends PacketHandler
             user.setDimension( login.getDimension() );
         }
 
-        user.getBungeeBossBarHandles().forEach( BossBarHandle::onServerConnected );
+        user.getBossBarHandles().forEach( BossBarHandle::onServerConnected );
     }
 
     private void cutThrough(ServerConnection server)
@@ -464,8 +464,7 @@ public class ServerConnector extends PacketHandler
         user.getPendingConnects().remove( target );
         user.setServerJoinQueue( null );
         user.setDimensionChange( false );
-        user.getBungeeBossBarHandles().forEach( BossBarHandle::onServerSwitch );
-
+        user.getBossBarHandles().forEach( BossBarHandle::onServerSwitch );
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
         user.setServer( server );
