@@ -8,7 +8,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import lombok.Getter;
 import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.api.boss.BarColor;
 import net.md_5.bungee.api.boss.BarFlag;
@@ -35,8 +34,7 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     private static final int UPDATE_FLAGS = 5;
 
     private final UUID uuid = UUID.randomUUID();
-    @Getter
-    private final DefinedPacket removePacket = new BossBar( uuid, REMOVE );
+    final DefinedPacket removePacket = new BossBar( uuid, REMOVE );
     private final Map<UserConnection, BossBarHandle> players = new HashMap<>();
     private BaseComponent title;
     private BarColor color;
@@ -86,12 +84,7 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
         players.clear();
     }
 
-    /**
-     * Removes a disconnected player without sending any packets.
-     *
-     * @param player the player
-     * @param handle the handle of the player
-     */
+    // removes a disconnected player without sending any packets
     synchronized void removeDisconnected(UserConnection player, BossBarHandle handle)
     {
         players.remove( player, handle );
@@ -118,10 +111,12 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public synchronized void setTitle(BaseComponent title)
     {
-        this.title = Preconditions.checkNotNull( title, "title" ).duplicate();
-        BossBar packet = new BossBar( uuid, UPDATE_TITLE );
-        packet.setTitle( this.title );
-        sendUpdate( packet );
+        Preconditions.checkNotNull( title, "title" );
+        if ( !this.title.equals( title ) )
+        {
+            this.title = title.duplicate();
+            sendUpdate( UPDATE_TITLE );
+        }
     }
 
     @Override
@@ -134,10 +129,11 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public synchronized void setProgress(float progress)
     {
         Preconditions.checkArgument( 0 <= progress && progress <= 1, "progress must be between 0 and 1" );
-        this.progress = progress;
-        BossBar packet = new BossBar( uuid, UPDATE_PROGRESS );
-        packet.setHealth( progress );
-        sendUpdate( packet );
+        if ( this.progress != progress )
+        {
+            this.progress = progress;
+            sendUpdate( UPDATE_PROGRESS );
+        }
     }
 
     @Override
@@ -149,8 +145,12 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public synchronized void setColor(BarColor color)
     {
-        this.color = Preconditions.checkNotNull( color, "color" );
-        sendStyleUpdate();
+        Preconditions.checkNotNull( color, "color" );
+        if ( this.color != color )
+        {
+            this.color = color;
+            sendUpdate( UPDATE_STYLE );
+        }
     }
 
     @Override
@@ -162,8 +162,12 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public synchronized void setStyle(BarStyle style)
     {
-        this.style = Preconditions.checkNotNull( style, "style" );
-        sendStyleUpdate();
+        Preconditions.checkNotNull( style, "style" );
+        if ( this.style != style )
+        {
+            this.style = style;
+            sendUpdate( UPDATE_STYLE );
+        }
     }
 
     @Override
@@ -175,48 +179,39 @@ public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public synchronized void setFlags(Set<BarFlag> flags)
     {
-        this.flags = Sets.immutableEnumSet( Preconditions.checkNotNull( flags, "flags" ) );
-        BossBar packet = new BossBar( uuid, UPDATE_FLAGS );
-        packet.setFlags( serializeFlags() );
-        sendUpdate( packet );
+        Preconditions.checkNotNull( flags, "flags" );
+        if ( !this.flags.equals( flags ) )
+        {
+            this.flags = Sets.immutableEnumSet( flags );
+            sendUpdate( UPDATE_FLAGS );
+        }
     }
 
-    /**
-     * Creates the packet which shows the boss bar with its current state.
-     *
-     * @return the packet
-     */
     synchronized DefinedPacket createAddPacket()
     {
-        BossBar packet = new BossBar( uuid, ADD );
+        return createPacket( ADD );
+    }
+
+    // the packet only writes the fields used by its action
+    private BossBar createPacket(int action)
+    {
+        byte flagMask = 0;
+        for ( BarFlag flag : flags )
+        {
+            flagMask |= 1 << flag.ordinal();
+        }
+        BossBar packet = new BossBar( uuid, action );
         packet.setTitle( title );
         packet.setHealth( progress );
         packet.setColor( color.ordinal() );
         packet.setDivision( style.ordinal() );
-        packet.setFlags( serializeFlags() );
+        packet.setFlags( flagMask );
         return packet;
     }
 
-    private void sendStyleUpdate()
+    private void sendUpdate(int action)
     {
-        BossBar packet = new BossBar( uuid, UPDATE_STYLE );
-        packet.setColor( color.ordinal() );
-        packet.setDivision( style.ordinal() );
-        sendUpdate( packet );
-    }
-
-    private byte serializeFlags()
-    {
-        byte mask = 0;
-        for ( BarFlag flag : flags )
-        {
-            mask |= 1 << flag.ordinal();
-        }
-        return mask;
-    }
-
-    private void sendUpdate(DefinedPacket packet)
-    {
+        BossBar packet = createPacket( action );
         players.values().forEach( (handle) -> handle.update( packet ) );
     }
 }

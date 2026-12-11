@@ -435,6 +435,7 @@ public class ServerConnector extends PacketHandler
                         user.unsafe().sendPacket( new BundleDelimiter() );
                     }
                     user.unsafe().sendPacket( new StartConfiguration() );
+                    user.getBossBarHandles().forEach( BossBarHandle::onConfigurationStart );
                 }
             } else
             {
@@ -464,7 +465,6 @@ public class ServerConnector extends PacketHandler
         user.getPendingConnects().remove( target );
         user.setServerJoinQueue( null );
         user.setDimensionChange( false );
-        user.getBossBarHandles().forEach( BossBarHandle::onServerSwitch );
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
         user.setServer( server );

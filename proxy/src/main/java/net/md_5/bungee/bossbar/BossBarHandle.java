@@ -4,7 +4,6 @@ import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.netty.ChannelWrapper;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.Protocol;
-import net.md_5.bungee.protocol.ProtocolConstants;
 
 /**
  * Shows a {@link BungeeBossBar} to a single player. Everything except the
@@ -17,11 +16,6 @@ public final class BossBarHandle
     private final UserConnection player;
     private final BungeeBossBar bossBar;
     /**
-     * Clients from 1.20.2 onwards remove all boss bars when they enter the
-     * configuration phase.
-     */
-    private final boolean removedOnReconfiguration;
-    /**
      * Whether the client currently displays the boss bar.
      */
     private boolean shown;
@@ -30,7 +24,6 @@ public final class BossBarHandle
     {
         this.player = player;
         this.bossBar = bossBar;
-        this.removedOnReconfiguration = player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_2;
     }
 
     void add()
@@ -70,21 +63,16 @@ public final class BossBarHandle
         } );
     }
 
-    public void onServerSwitch()
+    public void onConfigurationStart()
     {
-        if ( removedOnReconfiguration )
-        {
-            shown = false;
-        }
+        // the client removes all boss bars when it enters the configuration phase
+        shown = false;
     }
 
     public void onServerConnected()
     {
-        if ( !removedOnReconfiguration )
-        {
-            // we can't be sure older clients kept the boss bar, so create it again
-            hide();
-        }
+        // clients before 1.20.2 might still show the boss bar, so create it again
+        hide();
         show();
     }
 
@@ -96,7 +84,7 @@ public final class BossBarHandle
     private boolean canSend()
     {
         ChannelWrapper ch = player.getCh();
-        // the client can only handle boss bars in the game phase after it received its first login packet
+        // the client can only handle boss bars in the game phase after it received a login packet
         return !ch.isClosed() && ch.getEncodeProtocol() == Protocol.GAME && player.getDimension() != null;
     }
 
@@ -113,7 +101,7 @@ public final class BossBarHandle
     {
         if ( shown && canSend() )
         {
-            player.unsafe().sendPacket( bossBar.getRemovePacket() );
+            player.unsafe().sendPacket( bossBar.removePacket );
         }
         shown = false;
     }
