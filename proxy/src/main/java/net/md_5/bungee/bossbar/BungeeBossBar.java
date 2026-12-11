@@ -120,6 +120,12 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     }
 
     @Override
+    public boolean hasPlayer(ProxiedPlayer player)
+    {
+        return players.containsKey( ( (UserConnection) player ) );
+    }
+
+    @Override
     public void setTitle(BaseComponent title)
     {
         super.setTitle( title );
@@ -159,6 +165,12 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     {
         super.setVisible( visible );
         publishUpdate();
+    }
+
+    @Override
+    public boolean hasFlag(BarFlag flag)
+    {
+        return super.hasFlag( flag );
     }
 
     private void publishUpdate()

@@ -65,6 +65,14 @@ public interface BossBar
     Collection<ProxiedPlayer> getPlayers();
 
     /**
+     * Checks whether the specified player already views this boss bar
+     *
+     * @param player player to check
+     * @return <code>true</code> if views, <code>false</code> otherwise
+     */
+    boolean hasPlayer(ProxiedPlayer player);
+
+    /**
      * Gets the title (name) of the boss bar.
      *
      * @return title (name)
@@ -163,5 +171,13 @@ public interface BossBar
      * @param flags the flag(s) you wish to remove
      */
     void removeFlags(BarFlag... flags);
+
+    /**
+     * Checks whether the given flag is present for this boss bar
+     *
+     * @param flag the flag to check
+     * @return <code>true</code> if present, <code>false</code> otherwise
+     */
+    boolean hasFlag(BarFlag flag);
 
 }

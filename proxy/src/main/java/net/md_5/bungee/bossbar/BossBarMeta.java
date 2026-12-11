@@ -58,4 +58,9 @@ public class BossBarMeta
         }
         return flagMask;
     }
+
+    public boolean hasFlag(BarFlag flag)
+    {
+        return this.flags.contains( flag );
+    }
 }
