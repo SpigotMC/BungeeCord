@@ -1,9 +1,8 @@
 package net.md_5.bungee.api.boss;
 
 /**
- * Represents a flag of a {@link BossBar}.
- * <p>
- * The names follow the names used by the Minecraft client.
+ * Represents a flag of a {@link BossBar}. The order matches the protocol
+ * bits.
  */
 public enum BarFlag
 {
@@ -13,8 +12,7 @@ public enum BarFlag
      */
     DARKEN_SCREEN,
     /**
-     * Plays the boss music, like the ender dragon does. In the protocol this
-     * flag is also known as "is dragon bar".
+     * Plays the boss music, like the ender dragon does.
      */
     PLAY_BOSS_MUSIC,
     /**

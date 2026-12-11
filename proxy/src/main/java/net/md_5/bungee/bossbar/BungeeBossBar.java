@@ -2,133 +2,72 @@ package net.md_5.bungee.bossbar;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Sets;
 import java.util.Collection;
-import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.UnaryOperator;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.ToString;
 import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.api.boss.BarColor;
 import net.md_5.bungee.api.boss.BarFlag;
 import net.md_5.bungee.api.boss.BarStyle;
-import net.md_5.bungee.api.boss.BossBar;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.packet.BossBar;
 
-@ToString(onlyExplicitlyIncluded = true)
-public final class BungeeBossBar implements BossBar
+/**
+ * All fields are guarded by the lock of this object. Packets are handed to the
+ * players while holding the lock, so they are sent in the same order as the
+ * changes were made.
+ */
+public final class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
 {
 
-    @Getter
-    @ToString.Include
+    private static final int ADD = 0;
+    private static final int REMOVE = 1;
+    private static final int UPDATE_PROGRESS = 2;
+    private static final int UPDATE_TITLE = 3;
+    private static final int UPDATE_STYLE = 4;
+    private static final int UPDATE_FLAGS = 5;
+
     private final UUID uuid = UUID.randomUUID();
-    @Getter(AccessLevel.PACKAGE)
-    private final net.md_5.bungee.protocol.packet.BossBar removePacket = new net.md_5.bungee.protocol.packet.BossBar( uuid, 1 );
-    private final Map<UserConnection, BossBarHandle> players = new ConcurrentHashMap<>();
-    /**
-     * The current state, only replaced while holding the lock of this object.
-     */
-    @Getter(AccessLevel.PACKAGE)
-    @ToString.Include
-    private volatile BossBarState state;
+    @Getter
+    private final DefinedPacket removePacket = new BossBar( uuid, REMOVE );
+    private final Map<UserConnection, BossBarHandle> players = new HashMap<>();
+    private BaseComponent title;
+    private BarColor color;
+    private BarStyle style;
+    private float progress = 1;
+    private Set<BarFlag> flags = Set.of();
 
-    public BungeeBossBar(BaseComponent title, BarColor color, BarStyle style, float progress)
+    public BungeeBossBar(BaseComponent title, BarColor color, BarStyle style)
     {
-        Preconditions.checkNotNull( title, "title" );
-        Preconditions.checkNotNull( color, "color" );
-        Preconditions.checkNotNull( style, "style" );
-        checkProgress( progress );
-        this.state = new BossBarState( title.duplicate(), color, style, progress, EnumSet.noneOf( BarFlag.class ), true );
-    }
-
-    private static void checkProgress(float progress)
-    {
-        Preconditions.checkArgument( 0 <= progress && progress <= 1, "Progress may not be lower than 0 or greater than 1" );
-    }
-
-    private static Set<BarFlag> toFlagSet(BarFlag... flags)
-    {
-        Preconditions.checkNotNull( flags, "flags" );
-        Set<BarFlag> set = EnumSet.noneOf( BarFlag.class );
-        for ( BarFlag flag : flags )
-        {
-            set.add( Preconditions.checkNotNull( flag, "flag" ) );
-        }
-        return set;
-    }
-
-    private void updateState(UnaryOperator<BossBarState> update)
-    {
-        synchronized ( this )
-        {
-            BossBarState newState = update.apply( state );
-            if ( newState.equals( state ) )
-            {
-                return;
-            }
-            state = newState;
-        }
-        for ( BossBarHandle handle : players.values() )
-        {
-            handle.scheduleSync();
-        }
-    }
-
-    /**
-     * Removes the player without sending any packets, used when the player
-     * disconnected.
-     *
-     * @param player the player to remove
-     * @param handle the handle of the player
-     */
-    void forgetPlayer(UserConnection player, BossBarHandle handle)
-    {
-        players.remove( player, handle );
+        this.title = Preconditions.checkNotNull( title, "title" ).duplicate();
+        this.color = Preconditions.checkNotNull( color, "color" );
+        this.style = Preconditions.checkNotNull( style, "style" );
     }
 
     @Override
-    public boolean canBeAdded(ProxiedPlayer player)
+    public synchronized boolean addPlayer(ProxiedPlayer player)
     {
         Preconditions.checkNotNull( player, "player" );
-        return player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_9;
-    }
-
-    @Override
-    public boolean addPlayer(ProxiedPlayer player)
-    {
-        Preconditions.checkNotNull( player, "player" );
-        if ( !canBeAdded( player ) || !player.isConnected() )
+        if ( player.getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_9 || !player.isConnected() || players.containsKey( player ) )
         {
             return false;
         }
         UserConnection connection = (UserConnection) player;
         BossBarHandle handle = new BossBarHandle( connection, this );
-        if ( players.putIfAbsent( connection, handle ) != null )
-        {
-            return false;
-        }
-        handle.attach();
+        players.put( connection, handle );
+        handle.add();
         return true;
     }
 
     @Override
-    public void addPlayers(Iterable<? extends ProxiedPlayer> players)
-    {
-        Preconditions.checkNotNull( players, "players" );
-        for ( ProxiedPlayer player : players )
-        {
-            addPlayer( player );
-        }
-    }
-
-    @Override
-    public boolean removePlayer(ProxiedPlayer player)
+    public synchronized boolean removePlayer(ProxiedPlayer player)
     {
         Preconditions.checkNotNull( player, "player" );
         BossBarHandle handle = players.remove( player );
@@ -136,151 +75,148 @@ public final class BungeeBossBar implements BossBar
         {
             return false;
         }
-        handle.detach();
+        handle.remove();
         return true;
     }
 
     @Override
-    public void removePlayers(Iterable<? extends ProxiedPlayer> players)
+    public synchronized void removeAllPlayers()
     {
-        Preconditions.checkNotNull( players, "players" );
-        for ( ProxiedPlayer player : players )
-        {
-            removePlayer( player );
-        }
+        players.values().forEach( BossBarHandle::remove );
+        players.clear();
+    }
+
+    /**
+     * Removes a disconnected player without sending any packets.
+     *
+     * @param player the player
+     * @param handle the handle of the player
+     */
+    synchronized void removeDisconnected(UserConnection player, BossBarHandle handle)
+    {
+        players.remove( player, handle );
     }
 
     @Override
-    public void removeAllPlayers()
+    public synchronized boolean hasPlayer(ProxiedPlayer player)
     {
-        for ( UserConnection player : players.keySet() )
-        {
-            removePlayer( player );
-        }
-    }
-
-    @Override
-    public boolean hasPlayer(ProxiedPlayer player)
-    {
-        Preconditions.checkNotNull( player, "player" );
         return players.containsKey( player );
     }
 
     @Override
-    public Collection<ProxiedPlayer> getPlayers()
+    public synchronized Collection<ProxiedPlayer> getPlayers()
     {
         return ImmutableList.copyOf( players.keySet() );
     }
 
     @Override
-    public BaseComponent getTitle()
+    public synchronized BaseComponent getTitle()
     {
-        return state.title().duplicate();
+        return title.duplicate();
     }
 
     @Override
-    public void setTitle(BaseComponent title)
+    public synchronized void setTitle(BaseComponent title)
     {
-        Preconditions.checkNotNull( title, "title" );
-        BaseComponent copy = title.duplicate();
-        updateState( (current) -> current.withTitle( copy ) );
+        this.title = Preconditions.checkNotNull( title, "title" ).duplicate();
+        BossBar packet = new BossBar( uuid, UPDATE_TITLE );
+        packet.setTitle( this.title );
+        sendUpdate( packet );
     }
 
     @Override
-    public float getProgress()
+    public synchronized float getProgress()
     {
-        return state.progress();
+        return progress;
     }
 
     @Override
-    public void setProgress(float progress)
+    public synchronized void setProgress(float progress)
     {
-        checkProgress( progress );
-        updateState( (current) -> current.withProgress( progress ) );
+        Preconditions.checkArgument( 0 <= progress && progress <= 1, "progress must be between 0 and 1" );
+        this.progress = progress;
+        BossBar packet = new BossBar( uuid, UPDATE_PROGRESS );
+        packet.setHealth( progress );
+        sendUpdate( packet );
     }
 
     @Override
-    public BarColor getColor()
+    public synchronized BarColor getColor()
     {
-        return state.color();
+        return color;
     }
 
     @Override
-    public void setColor(BarColor color)
+    public synchronized void setColor(BarColor color)
     {
-        Preconditions.checkNotNull( color, "color" );
-        updateState( (current) -> current.withColor( color ) );
+        this.color = Preconditions.checkNotNull( color, "color" );
+        sendStyleUpdate();
     }
 
     @Override
-    public BarStyle getStyle()
+    public synchronized BarStyle getStyle()
     {
-        return state.style();
+        return style;
     }
 
     @Override
-    public void setStyle(BarStyle style)
+    public synchronized void setStyle(BarStyle style)
     {
-        Preconditions.checkNotNull( style, "style" );
-        updateState( (current) -> current.withStyle( style ) );
+        this.style = Preconditions.checkNotNull( style, "style" );
+        sendStyleUpdate();
     }
 
     @Override
-    public boolean isVisible()
+    public synchronized Set<BarFlag> getFlags()
     {
-        return state.visible();
+        return flags;
     }
 
     @Override
-    public void setVisible(boolean visible)
+    public synchronized void setFlags(Set<BarFlag> flags)
     {
-        updateState( (current) -> current.withVisible( visible ) );
+        this.flags = Sets.immutableEnumSet( Preconditions.checkNotNull( flags, "flags" ) );
+        BossBar packet = new BossBar( uuid, UPDATE_FLAGS );
+        packet.setFlags( serializeFlags() );
+        sendUpdate( packet );
     }
 
-    @Override
-    public Set<BarFlag> getFlags()
+    /**
+     * Creates the packet which shows the boss bar with its current state.
+     *
+     * @return the packet
+     */
+    synchronized DefinedPacket createAddPacket()
     {
-        // already immutable
-        return state.flags();
+        BossBar packet = new BossBar( uuid, ADD );
+        packet.setTitle( title );
+        packet.setHealth( progress );
+        packet.setColor( color.ordinal() );
+        packet.setDivision( style.ordinal() );
+        packet.setFlags( serializeFlags() );
+        return packet;
     }
 
-    @Override
-    public boolean hasFlag(BarFlag flag)
+    private void sendStyleUpdate()
     {
-        Preconditions.checkNotNull( flag, "flag" );
-        return state.flags().contains( flag );
+        BossBar packet = new BossBar( uuid, UPDATE_STYLE );
+        packet.setColor( color.ordinal() );
+        packet.setDivision( style.ordinal() );
+        sendUpdate( packet );
     }
 
-    @Override
-    public void addFlags(BarFlag... flags)
+    private byte serializeFlags()
     {
-        Set<BarFlag> add = toFlagSet( flags );
-        updateState( (current) ->
+        byte mask = 0;
+        for ( BarFlag flag : flags )
         {
-            Set<BarFlag> newFlags = EnumSet.noneOf( BarFlag.class );
-            newFlags.addAll( current.flags() );
-            newFlags.addAll( add );
-            return current.withFlags( newFlags );
-        } );
+            mask |= 1 << flag.ordinal();
+        }
+        return mask;
     }
 
-    @Override
-    public void removeFlag(BarFlag flag)
+    private void sendUpdate(DefinedPacket packet)
     {
-        Preconditions.checkNotNull( flag, "flag" );
-        removeFlags( flag );
-    }
-
-    @Override
-    public void removeFlags(BarFlag... flags)
-    {
-        Set<BarFlag> remove = toFlagSet( flags );
-        updateState( (current) ->
-        {
-            Set<BarFlag> newFlags = EnumSet.noneOf( BarFlag.class );
-            newFlags.addAll( current.flags() );
-            newFlags.removeAll( remove );
-            return current.withFlags( newFlags );
-        } );
+        players.values().forEach( (handle) -> handle.update( packet ) );
     }
 }

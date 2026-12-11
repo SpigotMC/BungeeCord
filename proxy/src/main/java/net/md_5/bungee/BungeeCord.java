@@ -802,9 +802,9 @@ public class BungeeCord extends ProxyServer
     }
 
     @Override
-    public BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style, float progress)
+    public BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style)
     {
-        return new BungeeBossBar( title, color, style, progress );
+        return new BungeeBossBar( title, color, style );
     }
 
     @Override

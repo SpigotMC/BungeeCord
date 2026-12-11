@@ -316,28 +316,15 @@ public abstract class ProxyServer
     public abstract Title createTitle();
 
     /**
-     * Creates a fresh new {@link BossBar}
+     * Creates a new {@link BossBar} without any players, flags and a progress
+     * of 1.
      *
-     * @param title the title which will be displayed
-     * @param color the color of the boss bar
-     * @param style the style of the boss bar
-     * @return boss bar
+     * @param title the title
+     * @param color the color
+     * @param style the style
+     * @return the new boss bar
      */
-    public BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style)
-    {
-        return createBossBar( title, color, style, 1.0f );
-    }
-
-    /**
-     * Creates a fresh new {@link BossBar}
-     *
-     * @param title the title which will be displayed
-     * @param color the color of the boss bar
-     * @param style the style of the boss bar
-     * @param progress the progress of the boss bar
-     * @return boss bar
-     */
-    public abstract BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style, float progress);
+    public abstract BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style);
 
     /**
      * Get the unsafe methods of this class.
