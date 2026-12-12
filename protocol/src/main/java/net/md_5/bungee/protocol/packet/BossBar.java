@@ -2,6 +2,7 @@ package net.md_5.bungee.protocol.packet;
 
 import io.netty.buffer.ByteBuf;
 import java.util.UUID;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -12,19 +13,20 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 
 @Data
 @NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BossBar extends DefinedPacket
 {
 
     private UUID uuid;
-    private int action;
+    private Action action;
     private BaseComponent title;
     private float health;
     private int color;
     private int division;
     private byte flags;
 
-    public BossBar(UUID uuid, int action)
+    public BossBar(UUID uuid, Action action)
     {
         this.uuid = uuid;
         this.action = action;
@@ -34,12 +36,12 @@ public class BossBar extends DefinedPacket
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
         uuid = readUUID( buf );
-        action = readVarInt( buf );
+        action = Action.values()[ readVarInt( buf ) ];
 
         switch ( action )
         {
             // Add
-            case 0:
+            case ADD:
                 title = readBaseComponent( buf, protocolVersion );
                 health = buf.readFloat();
                 color = readVarInt( buf );
@@ -47,20 +49,20 @@ public class BossBar extends DefinedPacket
                 flags = buf.readByte();
                 break;
             // Health
-            case 2:
+            case UPDATE_HEALTH:
                 health = buf.readFloat();
                 break;
             // Title
-            case 3:
+            case UPDATE_TITLE:
                 title = readBaseComponent( buf, protocolVersion );
                 break;
             // Style
-            case 4:
+            case UPDATE_STYLE:
                 color = readVarInt( buf );
                 division = readVarInt( buf );
                 break;
             // Flags
-            case 5:
+            case UPDATE_FLAGS:
                 flags = buf.readByte();
                 break;
         }
@@ -70,12 +72,12 @@ public class BossBar extends DefinedPacket
     public void write(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
         writeUUID( uuid, buf );
-        writeVarInt( action, buf );
+        writeVarInt( action.ordinal(), buf );
 
         switch ( action )
         {
             // Add
-            case 0:
+            case ADD:
                 writeBaseComponent( title, buf, protocolVersion );
                 buf.writeFloat( health );
                 writeVarInt( color, buf );
@@ -83,20 +85,20 @@ public class BossBar extends DefinedPacket
                 buf.writeByte( flags );
                 break;
             // Health
-            case 2:
+            case UPDATE_HEALTH:
                 buf.writeFloat( health );
                 break;
             // Title
-            case 3:
+            case UPDATE_TITLE:
                 writeBaseComponent( title, buf, protocolVersion );
                 break;
             // Style
-            case 4:
+            case UPDATE_STYLE:
                 writeVarInt( color, buf );
                 writeVarInt( division, buf );
                 break;
             // Flags
-            case 5:
+            case UPDATE_FLAGS:
                 buf.writeByte( flags );
                 break;
         }
@@ -106,5 +108,15 @@ public class BossBar extends DefinedPacket
     public void handle(AbstractPacketHandler handler) throws Exception
     {
         handler.handle( this );
+    }
+
+    public enum Action
+    {
+        ADD,
+        REMOVE,
+        UPDATE_HEALTH,
+        UPDATE_TITLE,
+        UPDATE_STYLE,
+        UPDATE_FLAGS
     }
 }
