@@ -1,5 +1,6 @@
 package net.md_5.bungee.api.connection;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.CommandSender;
+import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.ServerConnectRequest;
 import net.md_5.bungee.api.ServerLink;
 import net.md_5.bungee.api.SkinConfiguration;
@@ -296,95 +298,19 @@ public interface ProxiedPlayer extends Connection, CommandSender
     void sendTitle(Title title);
 
     /**
-     * Sends a resource pack to this player.
-     * <p>
-     * Hash is the SHA-1 digest of the resource pack. It's
-     * recommended to specify this. A hash can be identified by
-     * using the service http://onlinemd5.com/
-     * </p>
+     * Sends a new resource pack offer to the player. To view the status of the offered resource pack, you can listen
+     * to {@link net.md_5.bungee.api.event.PlayerResourcePackStatusEvent}.
      *
-     * @param url url of resource pack
-     * @param hash optional resource pack hash
-     * @throws IllegalArgumentException if hash is longer than 40
-     * digits
+     * @param info the resource pack offer to send.
      */
-    default void sendResourcePack(String url, String hash) throws IllegalArgumentException
-    {
-        sendResourcePack( url, hash, false );
-    }
+    void offerResourcePack(ResourcePackInfo info);
 
     /**
-     * Sends a resource pack to this player.
-     * <p>
-     * Hash is the SHA-1 digest of the resource pack. It's
-     * recommended to specify this. A hash can be identified by
-     * using the service http://onlinemd5.com/
-     * </p>
+     * Returns an immutable copy of the applied {@link ResourcePackInfo resource packs} for this player.
      *
-     * @param url url of resource pack
-     * @param hash optional resource pack hash
-     * @param forced whether the notchian client will be forced
-     * to use the resource pack. Works 1.17+ only
-     * @throws IllegalArgumentException if hash is longer than 40
-     * digits
+     * @return applied packs
      */
-    default void sendResourcePack(String url, String hash, boolean forced) throws IllegalArgumentException
-    {
-        sendResourcePack( url, hash, forced, (BaseComponent[]) null );
-    }
-
-    /**
-     * Sends a resource pack to this player.
-     * <p>
-     * Hash is the SHA-1 digest of the resource pack. It's
-     * recommended to specify this. A hash can be identified by
-     * using the service http://onlinemd5.com/
-     * </p>
-     *
-     * @param url url of resource pack
-     * @param hash optional resource pack hash
-     * @param promptMessage the message shown in the prompt
-     * making the client accept or decline the resource pack.
-     * Works 1.17+ only
-     * @throws IllegalArgumentException if hash is longer than 40
-     * digits
-     */
-    default void sendResourcePack(String url, String hash, BaseComponent... promptMessage) throws IllegalArgumentException
-    {
-        sendResourcePack( url, hash, false, promptMessage );
-    }
-
-    /**
-     * Sends a resource pack to this player.
-     * <p>
-     * Hash is the SHA-1 digest of the resource pack. It's
-     * recommended to specify this. A hash can be identified by
-     * using the service http://onlinemd5.com/
-     * </p>
-     *
-     * @param url url of resource pack
-     * @param hash optional resource pack hash
-     * @param forced whether the notchian client will be forced
-     * to use the resource pack. Works 1.17+ only
-     * @param promptMessage the message shown in the prompt
-     * making the client accept or decline the resource pack.
-     * Works 1.17+ only
-     * @throws IllegalArgumentException if hash is longer than 40
-     * digits
-     */
-    void sendResourcePack(String url, String hash, boolean forced, BaseComponent... promptMessage) throws IllegalArgumentException;
-
-    /**
-     * Gets the player's currently loaded resource pack hash that
-     * was applied by a proxy or server.
-     * <p>
-     * Hash is returned as a 40 digit lowercase hexadecimal SHA-1
-     * value
-     * </p>
-     *
-     * @return hash if resource pack is set, otherwise null
-     */
-    String getResourcePackHash();
+    Collection<ResourcePackInfo> getAppliedResourcePacks();
 
     /**
      * Returns if the client has a successfully loaded resource
@@ -393,6 +319,32 @@ public interface ProxiedPlayer extends Connection, CommandSender
      * @return true if it has resource pack
      */
     boolean hasResourcePack();
+
+    /**
+     * Returns an immutable copy of the pending {@link ResourcePackInfo resource packs} for this player.
+     *
+     * @return pending packs
+     */
+    Collection<ResourcePackInfo> getPendingResourcePacks();
+
+    /**
+     * Clear resource packs with the provided id if they are present. Works on 1.20.3+ only.
+     *
+     * @param id resource pack id
+     */
+    void removeResourcePack(UUID id);
+
+    /**
+     * Clear resource packs of the provided ids if they are present. Works on 1.20.3+ only.
+     *
+     * @param ids resource pack ids
+     */
+    void removeResourcePacks(UUID... ids);
+
+    /**
+     * Clear all the resource packs this client has. Works on 1.20.3+ only.
+     */
+    void clearResourcePacks();
 
     /**
      * Gets whether this player is using a FML client.

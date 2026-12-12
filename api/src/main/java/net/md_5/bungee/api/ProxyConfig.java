@@ -156,5 +156,5 @@ public interface ProxyConfig
      *
      * @return default resource pack prompt message
      */
-    BaseComponent[] getResourcePackPromptMessage();
+    BaseComponent getResourcePackPromptMessage();
 }

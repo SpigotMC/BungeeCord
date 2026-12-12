@@ -1,6 +1,7 @@
 package net.md_5.bungee;
 
 import com.google.common.base.Preconditions;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelFuture;
@@ -30,6 +31,7 @@ import lombok.Setter;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.ProxyServer;
+import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.ServerConnectRequest;
 import net.md_5.bungee.api.ServerLink;
 import net.md_5.bungee.api.SkinConfiguration;
@@ -40,11 +42,11 @@ import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.dialog.Dialog;
 import net.md_5.bungee.api.event.PermissionCheckEvent;
-import net.md_5.bungee.api.event.ResourcePackRequestEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.score.Scoreboard;
 import net.md_5.bungee.chat.VersionedComponentSerializer;
 import net.md_5.bungee.connection.InitialHandler;
+import net.md_5.bungee.connection.pack.ResourcePackHandler;
 import net.md_5.bungee.entitymap.EntityMap;
 import net.md_5.bungee.forge.ForgeClientHandler;
 import net.md_5.bungee.forge.ForgeConstants;
@@ -63,7 +65,7 @@ import net.md_5.bungee.protocol.packet.ClientSettings;
 import net.md_5.bungee.protocol.packet.Kick;
 import net.md_5.bungee.protocol.packet.PlayerListHeaderFooter;
 import net.md_5.bungee.protocol.packet.PluginMessage;
-import net.md_5.bungee.protocol.packet.ResourcePackRequest;
+import net.md_5.bungee.protocol.packet.ResourcePackRemove;
 import net.md_5.bungee.protocol.packet.ServerLinks;
 import net.md_5.bungee.protocol.packet.SetCompression;
 import net.md_5.bungee.protocol.packet.ShowDialog;
@@ -149,10 +151,7 @@ public final class UserConnection implements ProxiedPlayer
     private final Collection<UUID> sentBossBars = new HashSet<>();
     @Getter
     @Setter
-    private String resourcePackHash;
-    @Getter
-    @Setter
-    private String requestedResourcePackHash;
+    private ResourcePackHandler resourcePackHandler;
     @Getter
     @Setter
     private String lastCommandTabbed;
@@ -836,35 +835,58 @@ public final class UserConnection implements ProxiedPlayer
     }
 
     @Override
-    public void sendResourcePack(String url, String hash, boolean forced, BaseComponent[] promptMessage) throws IllegalArgumentException
+    public void offerResourcePack(ResourcePackInfo info)
     {
-        if ( hash.isEmpty() )
-        {
-            hash = null;
-        }
-        if ( hash != null )
-        {
-            Preconditions.checkArgument( hash.length() == 40, "Hash must be 40 characters." );
+        Preconditions.checkState( !resourcePackHandler.hasPackAppliedByHash( info.getHash() ), "Resource pack already applied" );
+        resourcePackHandler.queueResourcePack( info );
+    }
 
-            if ( hash.equalsIgnoreCase( resourcePackHash ) )
-            {
-                return;
-            }
-        }
-
-        if ( bungee.getPluginManager().callEvent( new ResourcePackRequestEvent( this, this, url, hash, forced, promptMessage ) ).isCancelled() )
-        {
-            return;
-        }
-
-        setRequestedResourcePackHash( hash );
-        unsafe().sendPacket( new ResourcePackRequest( url, hash, forced, promptMessage ) );
+    @Override
+    public Collection<ResourcePackInfo> getAppliedResourcePacks()
+    {
+        return ImmutableList.copyOf( resourcePackHandler.getAppliedResourcePacks() );
     }
 
     @Override
     public boolean hasResourcePack()
     {
-        return resourcePackHash != null;
+        return !resourcePackHandler.getAppliedResourcePacks().isEmpty();
+    }
+
+    @Override
+    public Collection<ResourcePackInfo> getPendingResourcePacks()
+    {
+        return ImmutableList.copyOf( resourcePackHandler.getPendingResourcePacks() );
+    }
+
+    @Override
+    public void removeResourcePack(UUID id)
+    {
+        Preconditions.checkArgument( id != null, "id" );
+        Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove a resource pack on <1.20.3" );
+        if ( this.resourcePackHandler.removeResourcePack( id ) )
+        {
+            unsafe().sendPacket( new ResourcePackRemove( id ) );
+        }
+    }
+
+    @Override
+    public void removeResourcePacks(UUID... ids)
+    {
+        Preconditions.checkArgument( ids != null, "ids" );
+        Preconditions.checkArgument( ids.length > 0, "Cannot remove resource packs without ids!" );
+        for ( UUID id : ids )
+        {
+            this.removeResourcePack( id );
+        }
+    }
+
+    @Override
+    public void clearResourcePacks()
+    {
+        Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove resource packs on <1.20.3" );
+        this.resourcePackHandler.clearAppliedPacks();
+        unsafe().sendPacket( new ResourcePackRemove() );
     }
 
     @Override

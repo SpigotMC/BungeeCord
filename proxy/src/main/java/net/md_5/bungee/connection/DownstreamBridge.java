@@ -14,6 +14,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.tree.CommandNode;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.unix.DomainSocketAddress;
 import java.io.DataInput;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.ServerConnection;
@@ -31,6 +33,7 @@ import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.Util;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ProxyServer;
+import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.ServerLink;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -39,10 +42,11 @@ import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.connection.Server;
 import net.md_5.bungee.api.event.PlayerConfigurationEvent;
 import net.md_5.bungee.api.event.PluginMessageEvent;
-import net.md_5.bungee.api.event.ResourcePackRequestEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.event.ServerDisconnectEvent;
 import net.md_5.bungee.api.event.ServerKickEvent;
+import net.md_5.bungee.api.event.ServerResourcePackRemoveEvent;
+import net.md_5.bungee.api.event.ServerResourcePackSendEvent;
 import net.md_5.bungee.api.event.ServerSendServerLinksEvent;
 import net.md_5.bungee.api.event.TabCompleteResponseEvent;
 import net.md_5.bungee.api.plugin.Command;
@@ -71,7 +75,9 @@ import net.md_5.bungee.protocol.packet.PlayerListItem;
 import net.md_5.bungee.protocol.packet.PlayerListItemRemove;
 import net.md_5.bungee.protocol.packet.PlayerListItemUpdate;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.ResourcePackRemove;
 import net.md_5.bungee.protocol.packet.ResourcePackRequest;
+import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 import net.md_5.bungee.protocol.packet.Respawn;
 import net.md_5.bungee.protocol.packet.ScoreboardDisplay;
 import net.md_5.bungee.protocol.packet.ScoreboardObjective;
@@ -81,13 +87,13 @@ import net.md_5.bungee.protocol.packet.ServerData;
 import net.md_5.bungee.protocol.packet.ServerLinks;
 import net.md_5.bungee.protocol.packet.SetCompression;
 import net.md_5.bungee.protocol.packet.TabCompleteResponse;
-import net.md_5.bungee.protocol.packet.ViewDistance;
 import net.md_5.bungee.tab.TabList;
 
 @RequiredArgsConstructor
 public class DownstreamBridge extends PacketHandler
 {
 
+    private static final Pattern PLAUSIBLE_SHA1_HASH = Pattern.compile( "^[a-z0-9]{40}$" );
     // #3246: Recent versions of MinecraftForge alter Vanilla behaviour and require a command so that the executable flag is set
     // If the flag is not set, then the command will appear and successfully tab complete, but cannot be successfully executed
     private static final com.mojang.brigadier.Command DUMMY_COMMAND = (context) ->
@@ -688,20 +694,74 @@ public class DownstreamBridge extends PacketHandler
     }
 
     @Override
-    public void handle(ResourcePackRequest resourcePackRequest) throws Exception
+    public void handle(ResourcePackRemove remove) throws Exception
     {
-        ResourcePackRequestEvent requestEvent =
-            new ResourcePackRequestEvent( server, con, resourcePackRequest.getUrl(), resourcePackRequest.getHash(), resourcePackRequest.isForced(), resourcePackRequest.getPromptMessage() );
-
-        // If the event is cancelled or if two servers use the same resource pack, do not send the packet
-        if ( ( con.getResourcePackHash() != null && resourcePackRequest.getHash().equals( con.getRequestedResourcePackHash() ) ) || bungee.getPluginManager().callEvent( requestEvent ).isCancelled() )
+        ServerResourcePackRemoveEvent event = bungee.getPluginManager().callEvent( new ServerResourcePackRemoveEvent( con, server.getInfo(), remove.getId() ) );
+        if ( event.isCancelled() )
         {
             throw CancelSendSignal.INSTANCE;
         }
 
-        con.setRequestedResourcePackHash( resourcePackRequest.getHash() );
+        if ( remove.getId() != null )
+        {
+            con.getResourcePackHandler().removeResourcePack( remove.getId() );
+        } else
+        {
+            con.getResourcePackHandler().clearAppliedPacks();
+        }
     }
 
+    @Override
+    public void handle(ResourcePackRequest request) throws Exception
+    {
+        byte[] hash = null;
+        if ( request.getHash() != null && !request.getHash().isEmpty() && PLAUSIBLE_SHA1_HASH.matcher( request.getHash() ).matches() )
+        {
+            hash = ByteBufUtil.decodeHexDump( request.getHash() );
+        }
+        ResourcePackInfo packInfo = new ResourcePackInfo( request.getId(), request.getUrl(),
+            request.getPromptMessage(), request.isForced(), hash, ResourcePackInfo.Origin.DOWNSTREAM_SERVER, ResourcePackInfo.Origin.DOWNSTREAM_SERVER );
+
+        ServerResourcePackSendEvent event = bungee.getPluginManager().callEvent( new ServerResourcePackSendEvent( packInfo, con, server.getInfo() ) );
+        if ( event.isCancelled() )
+        {
+            // write declined
+            server.unsafe().sendPacket( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.DECLINED ) );
+            throw CancelSendSignal.INSTANCE;
+        }
+
+        boolean packModded = false;
+        if ( !packInfo.equals( event.getPackInfo() ) )
+        {
+            packInfo = new ResourcePackInfo( event.getPackInfo().getId(), event.getPackInfo().getUrl(),
+                event.getPackInfo().getPrompt(), event.getPackInfo().isShouldForce(),
+                event.getPackInfo().getHash(), ResourcePackInfo.Origin.PROXY_PLUGIN, ResourcePackInfo.Origin.DOWNSTREAM_SERVER );
+            packModded = true;
+        }
+
+        if ( con.getResourcePackHandler().hasPackAppliedByHash( packInfo.getHash() ) )
+        {
+            // do not apply a pack that has already been applied
+            server.unsafe().sendPacket( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.ACCEPTED ) );
+            if ( server.getCh().getEncodeVersion() >= ProtocolConstants.MINECRAFT_1_20_3 )
+            {
+                server.unsafe().sendPacket( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.DOWNLOADED ) );
+            }
+            server.unsafe().sendPacket( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.SUCCESSFUL ) );
+            if ( packModded )
+            {
+                bungee.getLogger().warning( "A plugin has tried to modify a resource pack provided by the backend server with a resource pack already applied, the applying is skipped." );
+            }
+            throw CancelSendSignal.INSTANCE;
+        } else
+        {
+            con.getResourcePackHandler().queueResourcePack( packInfo );
+            // always throw at this point, our own queue will handle sending the request
+            throw CancelSendSignal.INSTANCE;
+        }
+    }
+
+    /* TODO
     @Override
     public void handle(ViewDistance viewDistance)
     {
@@ -725,6 +785,7 @@ public class DownstreamBridge extends PacketHandler
         // Try to send our resource pack
         con.sendResourcePack( bungee.getConfig().getResourcePack(), bungee.getConfig().getResourcePackHash(), bungee.getConfig().isResourcePackForced(), bungee.getConfig().getResourcePackPromptMessage() );
     }
+     */
 
     @Override
     public void handle(TabCompleteResponse tabCompleteResponse) throws Exception

@@ -60,7 +60,7 @@ public class Configuration implements ProxyConfig
     private String resourcePack = "";
     private String resourcePackHash = "";
     private boolean resourcePackForced = false;
-    private BaseComponent[] resourcePackPromptMessage;
+    private BaseComponent resourcePackPromptMessage;
     private boolean logPings = true;
     private int remotePingCache = -1;
     private int playerLimit = -1;
@@ -124,7 +124,7 @@ public class Configuration implements ProxyConfig
         String rpPromptMessage = adapter.getString( "resource_pack_prompt_message", "" );
         if ( rpPromptMessage != null && !rpPromptMessage.isEmpty() )
         {
-            resourcePackPromptMessage = TextComponent.fromLegacyText( ChatColor.translateAlternateColorCodes( '&', rpPromptMessage ) );
+            resourcePackPromptMessage = TextComponent.fromLegacy( ChatColor.translateAlternateColorCodes( '&', rpPromptMessage ) );
         }
 
         Preconditions.checkArgument( listeners != null && !listeners.isEmpty(), "No listeners defined." );

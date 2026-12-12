@@ -1,6 +1,7 @@
 package net.md_5.bungee.protocol.packet;
 
 import io.netty.buffer.ByteBuf;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -18,14 +19,19 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 public class ResourcePackRequest extends DefinedPacket
 {
 
+    private UUID id; // 1.20.3+
     private String url;
     private String hash;
     private boolean forced;
-    private BaseComponent[] promptMessage;
+    private BaseComponent promptMessage;
 
     @Override
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+        {
+            id = readUUID( buf );
+        }
         url = readString( buf );
         hash = ( protocolVersion >= ProtocolConstants.MINECRAFT_1_11 ) ? readString( buf, 40 ) : readString( buf );
 
@@ -34,7 +40,7 @@ public class ResourcePackRequest extends DefinedPacket
             forced = buf.readBoolean();
             if ( buf.readBoolean() )
             {
-                promptMessage = ComponentSerializer.parse( readString( buf ) );
+                promptMessage = ComponentSerializer.deserialize( readString( buf ) );
             }
         }
     }
@@ -42,6 +48,10 @@ public class ResourcePackRequest extends DefinedPacket
     @Override
     public void write(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+        {
+            writeUUID( id, buf );
+        }
         writeString( url, buf );
         writeString( hash, buf );
 
