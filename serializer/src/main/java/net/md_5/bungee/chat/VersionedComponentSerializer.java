@@ -31,8 +31,12 @@ import net.md_5.bungee.api.chat.hover.content.Text;
 import net.md_5.bungee.api.chat.hover.content.TextSerializer;
 import net.md_5.bungee.api.dialog.Dialog;
 import net.md_5.bungee.api.dialog.action.Action;
+import net.md_5.bungee.api.dialog.body.DialogBody;
 import net.md_5.bungee.api.dialog.chat.ShowDialogClickEvent;
+import net.md_5.bungee.api.dialog.input.DialogInput;
 import net.md_5.bungee.serializer.dialog.DialogActionSerializer;
+import net.md_5.bungee.serializer.dialog.DialogBodySerializer;
+import net.md_5.bungee.serializer.dialog.DialogInputSerializer;
 import net.md_5.bungee.serializer.dialog.DialogSerializer;
 import net.md_5.bungee.serializer.dialog.ShowDialogClickEventSerializer;
 import org.jetbrains.annotations.ApiStatus;
@@ -72,6 +76,8 @@ public class VersionedComponentSerializer implements JsonDeserializer<BaseCompon
                 registerTypeAdapter( Dialog.class, dialogSerializer ).
                 registerTypeAdapter( ShowDialogClickEvent.class, new ShowDialogClickEventSerializer() ).
                 registerTypeAdapter( Action.class, new DialogActionSerializer() ).
+                registerTypeAdapter( DialogBody.class, new DialogBodySerializer() ).
+                registerTypeAdapter( DialogInput.class, new DialogInputSerializer() ).
                 create();
     }
 
