@@ -115,6 +115,8 @@ public abstract class BossBarHandle
             {
                 player.unsafe().sendPacket( updateColorAndDivision() );
             }
+
+            lastSendMeta = bungeeBossBar.getMeta().duplicate();
         }
     }
 }
