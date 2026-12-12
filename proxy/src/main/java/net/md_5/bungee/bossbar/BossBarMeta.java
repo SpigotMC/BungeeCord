@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.ToString;
 import net.md_5.bungee.api.boss.BarColor;
 import net.md_5.bungee.api.boss.BarFlag;
 import net.md_5.bungee.api.boss.BarStyle;
@@ -11,6 +12,7 @@ import net.md_5.bungee.api.chat.BaseComponent;
 
 @Data
 @AllArgsConstructor
+@ToString
 public class BossBarMeta
 {
     private BaseComponent title;

@@ -330,7 +330,7 @@ public class ServerConnector extends PacketHandler
                 for ( UUID bossbar : user.getSentBossBars() )
                 {
                     // Send remove bossbar packet
-                    user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, 1 ) );
+                    user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, net.md_5.bungee.protocol.packet.BossBar.Action.REMOVE ) );
                 }
                 user.getSentBossBars().clear();
 
@@ -381,7 +381,7 @@ public class ServerConnector extends PacketHandler
             for ( UUID bossbar : user.getSentBossBars() )
             {
                 // Send remove bossbar packet
-                user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, 1 ) );
+                user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, net.md_5.bungee.protocol.packet.BossBar.Action.REMOVE ) );
             }
             user.getSentBossBars().clear();
 

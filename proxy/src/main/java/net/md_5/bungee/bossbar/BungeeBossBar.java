@@ -8,6 +8,7 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -21,43 +22,45 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.BossBar;
 
 @ToString
-@EqualsAndHashCode(callSuper = true)
-public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.boss.BossBar
+@EqualsAndHashCode
+public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
 {
     @Getter
     private final UUID uuid = UUID.randomUUID();
     private final Map<UserConnection, BossBarHandle> players = Collections.synchronizedMap( new IdentityHashMap<>() );
+    @Getter(AccessLevel.PACKAGE)
+    private final BossBarMeta meta;
 
     @Getter
     @ToString.Exclude
-    private final BossBar removePacket = new BossBar( uuid, 1 );
+    private final BossBar removePacket = new BossBar( uuid, BossBar.Action.REMOVE );
 
     public BungeeBossBar(BaseComponent title, BarColor color, BarStyle style, float progress)
     {
-        super( Preconditions.checkNotNull( title, "title" ),
-                Preconditions.checkNotNull( color, "color" ),
-                Preconditions.checkNotNull( style, "style" ),
-                progress, EnumSet.noneOf( BarFlag.class ), true );
+        Preconditions.checkArgument( title != null, "title" );
+        Preconditions.checkArgument( color != null, "color" );
+        Preconditions.checkArgument( style != null, "style" );
         Preconditions.checkArgument( 0 <= progress && progress <= 1, "Progress may not be lower than 0 or greater than 1" );
+        this.meta = new BossBarMeta( title, color, style, progress, EnumSet.noneOf( BarFlag.class ), true );
     }
 
     @Override
     public boolean canBeAdded(ProxiedPlayer player)
     {
-        return player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_9;
+        return player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_9 || !player.isConnected();
     }
 
     @Override
     public boolean addPlayer(ProxiedPlayer player)
     {
-        Preconditions.checkNotNull( player, "player" );
+        Preconditions.checkArgument( player != null, "player" );
         UserConnection connection = (UserConnection) player;
-        if ( !canBeAdded( player ) || !player.isConnected() || players.containsKey( connection ) )
+        if ( !canBeAdded( player ) || this.players.containsKey( connection ) )
         {
             return false;
         }
         BossBarHandle handle = BossBarHandle.forPlayer( connection, this );
-        players.put( connection, handle );
+        this.players.put( connection, handle );
         connection.getBungeeBossBarHandles().add( handle );
         return true;
     }
@@ -65,7 +68,7 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     @Override
     public void addPlayers(Iterable<ProxiedPlayer> players)
     {
-        Preconditions.checkNotNull( players, "players" );
+        Preconditions.checkArgument( players != null, "players" );
         for ( ProxiedPlayer player : players )
         {
             addPlayer( player );
@@ -75,13 +78,13 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     @Override
     public boolean removePlayer(ProxiedPlayer player)
     {
-        Preconditions.checkNotNull( player, "player" );
+        Preconditions.checkArgument( player != null, "player" );
         UserConnection connection = (UserConnection) player;
-        if ( !players.containsKey( player ) )
+        if ( !this.players.containsKey( player ) )
         {
             return false;
         }
-        BossBarHandle handle = players.remove( connection );
+        BossBarHandle handle = this.players.remove( connection );
         connection.getBungeeBossBarHandles().remove( handle );
         handle.tryRemove();
         return true;
@@ -95,7 +98,7 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     @Override
     public void removePlayers(Iterable<ProxiedPlayer> players)
     {
-        Preconditions.checkNotNull( players, "players" );
+        Preconditions.checkArgument( players != null, "players" );
         for ( ProxiedPlayer player : players )
         {
             removePlayer( player );
@@ -105,72 +108,134 @@ public class BungeeBossBar extends BossBarMeta implements net.md_5.bungee.api.bo
     @Override
     public void removeAllPlayers()
     {
-        players.forEach( (player, handle) ->
+        this.players.forEach( (player, handle) ->
         {
             player.getBungeeBossBarHandles().remove( handle );
             handle.tryRemove();
         } );
-        players.clear();
+        this.players.clear();
     }
 
     @Override
     public Collection<ProxiedPlayer> getPlayers()
     {
-        return ImmutableList.copyOf( players.keySet() );
+        return ImmutableList.copyOf( this.players.keySet() );
     }
 
     @Override
     public boolean hasPlayer(ProxiedPlayer player)
     {
-        return players.containsKey( ( (UserConnection) player ) );
+        return this.players.containsKey( ( (UserConnection) player ) );
     }
 
     @Override
-    public void setTitle(BaseComponent title)
+    public BaseComponent getTitle()
     {
-        super.setTitle( title );
-        publishUpdate();
+        return this.meta.getTitle();
     }
 
     @Override
-    public void setColor(BarColor color)
+    public net.md_5.bungee.api.boss.BossBar setTitle(BaseComponent title)
     {
-        super.setColor( color );
-        publishUpdate();
+        this.meta.setTitle( title );
+        this.publishUpdate();
+        return this;
     }
 
     @Override
-    public void setFlags(EnumSet<BarFlag> flags)
+    public BarColor getColor()
     {
-        super.setFlags( flags );
-        publishUpdate();
+        return this.meta.getColor();
     }
 
     @Override
-    public void setProgress(float progress)
+    public net.md_5.bungee.api.boss.BossBar setColor(BarColor color)
     {
-        super.setProgress( progress );
-        publishUpdate();
+        this.meta.setColor( color );
+        this.publishUpdate();
+        return this;
     }
 
     @Override
-    public void setStyle(BarStyle style)
+    public float getProgress()
     {
-        super.setStyle( style );
-        publishUpdate();
+        return this.meta.getProgress();
     }
 
     @Override
-    public void setVisible(boolean visible)
+    public net.md_5.bungee.api.boss.BossBar setProgress(float progress)
     {
-        super.setVisible( visible );
-        publishUpdate();
+        Preconditions.checkArgument( 0 <= progress && progress <= 1, "Progress may not be lower than 0 or greater than 1" );
+        this.meta.setProgress( progress );
+        this.publishUpdate();
+        return this;
+    }
+
+    @Override
+    public BarStyle getStyle()
+    {
+        return this.meta.getStyle();
+    }
+
+    @Override
+    public net.md_5.bungee.api.boss.BossBar setStyle(BarStyle style)
+    {
+        this.meta.setStyle( style );
+        this.publishUpdate();
+        return this;
+    }
+
+    @Override
+    public boolean isVisible()
+    {
+        return this.meta.isVisible();
+    }
+
+    @Override
+    public net.md_5.bungee.api.boss.BossBar setVisible(boolean visible)
+    {
+        this.meta.setVisible( visible );
+        this.publishUpdate();
+        return this;
+    }
+
+    @Override
+    public Collection<BarFlag> getFlags()
+    {
+        return ImmutableList.copyOf( this.meta.getFlags() );
+    }
+
+    @Override
+    public net.md_5.bungee.api.boss.BossBar addFlags(BarFlag... flags)
+    {
+        Preconditions.checkArgument( flags != null, "flags" );
+        this.meta.addFlags( flags );
+        this.publishUpdate();
+        return this;
+    }
+
+    @Override
+    public net.md_5.bungee.api.boss.BossBar removeFlag(BarFlag flag)
+    {
+        Preconditions.checkArgument( flag != null, "flag" );
+        this.meta.removeFlag( flag );
+        this.publishUpdate();
+        return this;
+    }
+
+    @Override
+    public net.md_5.bungee.api.boss.BossBar removeFlags(BarFlag... flags)
+    {
+        Preconditions.checkArgument( flags != null, "flags" );
+        this.meta.removeFlags( flags );
+        this.publishUpdate();
+        return this;
     }
 
     @Override
     public boolean hasFlag(BarFlag flag)
     {
-        return super.hasFlag( flag );
+        return this.meta.hasFlag( flag );
     }
 
     private void publishUpdate()

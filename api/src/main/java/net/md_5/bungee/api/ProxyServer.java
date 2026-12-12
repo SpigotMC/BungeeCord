@@ -316,25 +316,12 @@ public abstract class ProxyServer
     public abstract Title createTitle();
 
     /**
-     * Creates a fresh new {@link BossBar}
+     * Creates a new {@link BossBar}
      *
      * @param title the title which will be displayed
      * @param color the color of the boss bar
      * @param style the style of the boss bar
-     * @return boss bar
-     */
-    public BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style)
-    {
-        return createBossBar( title, color, style, 1.0f );
-    }
-
-    /**
-     * Creates a fresh new {@link BossBar}
-     *
-     * @param title the title which will be displayed
-     * @param color the color of the boss bar
-     * @param style the style of the boss bar
-     * @param progress the progress of the boss bar
+     * @param progress the progress of the boss bar, between 0 and 1 inclusive
      * @return boss bar
      */
     public abstract BossBar createBossBar(BaseComponent title, BarColor color, BarStyle style, float progress);

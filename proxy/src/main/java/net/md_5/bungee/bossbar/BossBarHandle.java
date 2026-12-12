@@ -40,32 +40,34 @@ public abstract class BossBarHandle
 
     protected BossBar addPacket()
     {
-        BossBar packet = new BossBar( bungeeBossBar.getUuid(), 0 );
-        packet.setTitle( bungeeBossBar.getTitle() );
-        packet.setColor( bungeeBossBar.getColor().ordinal() );
-        packet.setDivision( bungeeBossBar.getStyle().ordinal() );
-        packet.setHealth( bungeeBossBar.getProgress() );
-        packet.setFlags( bungeeBossBar.serializeFlags() );
-        return packet;
+        return new BossBar(
+            bungeeBossBar.getUuid(),
+            BossBar.Action.ADD,
+            bungeeBossBar.getTitle(),
+            bungeeBossBar.getProgress(),
+            bungeeBossBar.getColor().ordinal(),
+            bungeeBossBar.getStyle().ordinal(),
+            bungeeBossBar.getMeta().serializeFlags()
+        );
     }
 
     protected BossBar updateProgressPacket()
     {
-        BossBar packet = new BossBar( bungeeBossBar.getUuid(), 2 );
+        BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_HEALTH );
         packet.setHealth( bungeeBossBar.getProgress() );
         return packet;
     }
 
     protected BossBar updateTitlePacket()
     {
-        BossBar packet = new BossBar( bungeeBossBar.getUuid(), 3 );
+        BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_TITLE );
         packet.setTitle( bungeeBossBar.getTitle() );
         return packet;
     }
 
     protected BossBar updateColorAndDivision()
     {
-        BossBar packet = new BossBar( bungeeBossBar.getUuid(), 4 );
+        BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_STYLE );
         packet.setColor( bungeeBossBar.getColor().ordinal() );
         packet.setDivision( bungeeBossBar.getStyle().ordinal() );
         return packet;
@@ -73,8 +75,8 @@ public abstract class BossBarHandle
 
     protected BossBar updateFlagsPacket()
     {
-        BossBar packet = new BossBar( bungeeBossBar.getUuid(), 5 );
-        packet.setFlags( bungeeBossBar.serializeFlags() );
+        BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_FLAGS );
+        packet.setFlags( bungeeBossBar.getMeta().serializeFlags() );
         return packet;
     }
 
@@ -82,7 +84,7 @@ public abstract class BossBarHandle
     {
         if ( lastSendMeta == null )
         {
-            lastSendMeta = bungeeBossBar.duplicate();
+            lastSendMeta = bungeeBossBar.getMeta().duplicate();
             player.unsafe().sendPacket( addPacket() );
         } else
         {

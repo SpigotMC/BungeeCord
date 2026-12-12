@@ -11,8 +11,8 @@ public interface BossBar
 {
 
     /**
-     * Returns whenever the player will be able to see this boss bar by performing a
-     * connection version check.
+     * Returns whether the player can be added to this boss bar. Players will not be able to be added to this boss bar
+     * for reasons including if they have an incompatible client version (less than 1.9) or are disconnected.
      *
      * @param player the player you want to check if can be added
      * @return <code>true</code> if can be added, <code>false</code> otherwise
@@ -22,16 +22,17 @@ public interface BossBar
     /**
      * Adds a player to view the boss bar if possible.
      *
-     * @param player the player you wish to see the boss bar
-     * @return if the player was added. If the player is disconnected,
-     * his version is less than 1.9, or he is already viewing the bar, return false
+     * @param player the player to be added to the boss bar.
+     * @return if the player was added.
+     * @see #canBeAdded(ProxiedPlayer)
+     * @see #hasPlayer(ProxiedPlayer)
      */
     boolean addPlayer(ProxiedPlayer player);
 
     /**
      * Adds all players to view the boss bar.
      *
-     * @param players the players you wish to see the boss bar
+     * @param players the players to be added to the boss bar.
      * @see #addPlayer(ProxiedPlayer)
      */
     void addPlayers(Iterable<ProxiedPlayer> players);
@@ -39,7 +40,7 @@ public interface BossBar
     /**
      * Removes the specified player from viewing the boss bar.
      *
-     * @param player the player you wish to remove from the boss bar
+     * @param player the player to be removed from the boss bar.
      * @return if the player was viewing the boss bar and was successfully removed
      */
     boolean removePlayer(ProxiedPlayer player);
@@ -47,18 +48,18 @@ public interface BossBar
     /**
      * Removes all specified players from viewing the boss bar.
      *
-     * @param players the players you wish to remove from the boss bar
+     * @param players the players to be removed from the boss bar.
      * @see #removePlayer(ProxiedPlayer)
      */
     void removePlayers(Iterable<ProxiedPlayer> players);
 
     /**
-     * Removes all added players from the boss bar.
+     * Removes all players from the boss bar.
      */
     void removeAllPlayers();
 
     /**
-     * Returns a immutable copy of all added players.
+     * Returns a immutable copy of all players, associated with this boss bar.
      *
      * @return immutable list with all added players
      */
@@ -80,26 +81,28 @@ public interface BossBar
     BaseComponent getTitle();
 
     /**
-     * Sets a new boss bar title (name)
+     * Sets a new boss bar title (name).
      *
-     * @param title the title you wish to be displayed on the boss bar
+     * @param title the title to be displayed on the boss bar
+     * @return this instance for chaining
      */
-    void setTitle(BaseComponent title);
+    BossBar setTitle(BaseComponent title);
 
     /**
      * Gets the progress of the boss bar. Represents a float number between
-     * 0 and 1 included.
+     * 0 and 1 inclusive.
      *
      * @return progress
      */
     float getProgress();
 
     /**
-     * Sets a new progress of the boss bar.
+     * Sets new progress of the boss bar.
      *
-     * @param progress new progress. should be a float between 0 and 1 included
+     * @param progress new progress. should be a float between 0 and 1 inclusive.
+     * @return this instance for chaining.
      */
-    void setProgress(float progress);
+    BossBar setProgress(float progress);
 
     /**
      * Gets the color of the boss bar.
@@ -109,11 +112,12 @@ public interface BossBar
     BarColor getColor();
 
     /**
-     * Sets a new boss bar color
+     * Sets a new boss bar color.
      *
-     * @param color the color you wish the boss bar to be
+     * @param color the new color of the boss bar.
+     * @return this instance for chaining
      */
-    void setColor(BarColor color);
+    BossBar setColor(BarColor color);
 
     /**
      * Gets the style of the boss bar
@@ -123,11 +127,12 @@ public interface BossBar
     BarStyle getStyle();
 
     /**
-     * Sets a new style of the boss bar
+     * Sets a new style of the boss bar.
      *
-     * @param style the style you wish the boss bar to be
+     * @param style the new style of the boss bar
+     * @return this instance for chaining.
      */
-    void setStyle(BarStyle style);
+    BossBar setStyle(BarStyle style);
 
     /**
      * Returns whenever the boss bar is visible. By default it will return <code>true</code>
@@ -140,8 +145,9 @@ public interface BossBar
      * Sets the boss bar's visibility.
      *
      * @param visible value
+     * @return this instance for chaining
      */
-    void setVisible(boolean visible);
+    BossBar setVisible(boolean visible);
 
     /**
      * Returns a immutable copy of all flags being added to the boss bar. By default,
@@ -152,25 +158,28 @@ public interface BossBar
     Collection<BarFlag> getFlags();
 
     /**
-     * Adds flag(s) to the boss bar
+     * Adds flag(s) to the boss bar.
      *
-     * @param flags the flag(s) you wish to add
+     * @param flags the flag(s) to be added
+     * @return this instance for chaining.
      */
-    void addFlags(BarFlag... flags);
+    BossBar addFlags(BarFlag... flags);
 
     /**
      * Removes flag from the boss bar
      *
      * @param flag the flag you wish to remove
+     * @return this instance for chaining.
      */
-    void removeFlag(BarFlag flag);
+    BossBar removeFlag(BarFlag flag);
 
     /**
      * Removes flag(s) from the boss bar
      *
      * @param flags the flag(s) you wish to remove
+     * @return this instance for chaining.
      */
-    void removeFlags(BarFlag... flags);
+    BossBar removeFlags(BarFlag... flags);
 
     /**
      * Checks whether the given flag is present for this boss bar

@@ -751,11 +751,11 @@ public class DownstreamBridge extends PacketHandler
         switch ( bossBar.getAction() )
         {
             // Handle add bossbar
-            case 0:
+            case ADD:
                 con.getSentBossBars().add( bossBar.getUuid() );
                 break;
             // Handle remove bossbar
-            case 1:
+            case REMOVE:
                 con.getSentBossBars().remove( bossBar.getUuid() );
                 break;
         }
