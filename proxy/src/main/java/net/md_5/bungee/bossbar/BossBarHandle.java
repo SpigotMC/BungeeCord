@@ -4,7 +4,7 @@ import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.BossBar;
 
-public abstract class BossBarHandle
+public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBossBarHandle
 {
     protected final UserConnection player;
     protected final BungeeBossBar bungeeBossBar;

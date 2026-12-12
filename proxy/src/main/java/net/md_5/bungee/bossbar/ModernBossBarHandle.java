@@ -3,7 +3,7 @@ package net.md_5.bungee.bossbar;
 import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.protocol.Protocol;
 
-public class ModernBossBarHandle extends BossBarHandle
+public final class ModernBossBarHandle extends BossBarHandle
 {
 
     public ModernBossBarHandle(UserConnection player, BungeeBossBar bungeeBossBar)
@@ -11,6 +11,7 @@ public class ModernBossBarHandle extends BossBarHandle
         super( player, bungeeBossBar );
     }
 
+    @Override
     public void trySend()
     {
         if ( player.getCh().getEncodeProtocol() == Protocol.GAME )
@@ -19,6 +20,7 @@ public class ModernBossBarHandle extends BossBarHandle
         }
     }
 
+    @Override
     public void tryRemove()
     {
         // only remove in game otherwise it is already removed
@@ -32,16 +34,19 @@ public class ModernBossBarHandle extends BossBarHandle
         lastSendMeta = null;
     }
 
+    @Override
     public void onServerSwitch()
     {
         tryRemove();
     }
 
+    @Override
     public void onServerConnected()
     {
         trySend();
     }
 
+    @Override
     public void onPlayerDisconnect()
     {
         bungeeBossBar.disconnectRemove( player );
