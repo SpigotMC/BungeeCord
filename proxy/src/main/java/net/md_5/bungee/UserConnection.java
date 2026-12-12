@@ -837,6 +837,7 @@ public final class UserConnection implements ProxiedPlayer
     @Override
     public void offerResourcePack(ResourcePackInfo info)
     {
+        Preconditions.checkArgument( info != null, "info" );
         Preconditions.checkState( !resourcePackHandler.hasPackAppliedByHash( info.getHash() ), "Resource pack already applied" );
         resourcePackHandler.queueResourcePack( info );
     }
