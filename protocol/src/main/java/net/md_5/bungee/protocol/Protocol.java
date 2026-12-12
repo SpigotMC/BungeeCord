@@ -733,7 +733,8 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_21_5, 0x4A ),
                     map( ProtocolConstants.MINECRAFT_1_21_9, 0x4F ),
                     map( ProtocolConstants.MINECRAFT_26_1, 0x51 ),
-                    map( ProtocolConstants.MINECRAFT_26_3, 0x52 )
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x52 ),
+                    map( ProtocolConstants.MINECRAFT_26_4, 0x53 )
             );
             TO_CLIENT.registerPacket(
                     ResourcePackRemove.class,
@@ -744,7 +745,8 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_21_5, 0x49 ),
                     map( ProtocolConstants.MINECRAFT_1_21_9, 0x4E ),
                     map( ProtocolConstants.MINECRAFT_26_1, 0x50 ),
-                    map( ProtocolConstants.MINECRAFT_26_3, 0x51 )
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x51 ),
+                    map( ProtocolConstants.MINECRAFT_26_4, 0x52 )
             );
 
             TO_SERVER.registerPacket(
