@@ -284,8 +284,7 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_21_5, 0x48 ),
                     map( ProtocolConstants.MINECRAFT_1_21_9, 0x4D ),
                     map( ProtocolConstants.MINECRAFT_26_1, 0x4F ),
-                    map( ProtocolConstants.MINECRAFT_26_3, 0x50 ),
-                    map( ProtocolConstants.MINECRAFT_26_4, 0x51 )
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x50 )
             );
             TO_CLIENT.registerPacket(
                     ScoreboardDisplay.class,
