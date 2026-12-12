@@ -135,7 +135,7 @@ public interface BossBar
     BossBar setStyle(BarStyle style);
 
     /**
-     * Returns whenever the boss bar is visible. By default it will return <code>true</code>
+     * Returns whether the boss bar is visible.
      *
      * @return <code>true</code> if visible, <code>false</code> otherwise
      */
@@ -168,7 +168,7 @@ public interface BossBar
     /**
      * Removes flag from the boss bar
      *
-     * @param flag the flag you wish to remove
+     * @param flag the flag to remove
      * @return this instance for chaining.
      */
     BossBar removeFlag(BarFlag flag);
@@ -176,7 +176,7 @@ public interface BossBar
     /**
      * Removes flag(s) from the boss bar
      *
-     * @param flags the flag(s) you wish to remove
+     * @param flags the flag(s) to remove
      * @return this instance for chaining.
      */
     BossBar removeFlags(BarFlag... flags);
