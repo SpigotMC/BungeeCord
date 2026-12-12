@@ -1,67 +1,83 @@
 package net.md_5.bungee.bossbar;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.ToString;
+import java.util.Set;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Value;
+import lombok.With;
 import net.md_5.bungee.api.boss.BarColor;
 import net.md_5.bungee.api.boss.BarFlag;
 import net.md_5.bungee.api.boss.BarStyle;
 import net.md_5.bungee.api.chat.BaseComponent;
 
-@Data
-@AllArgsConstructor
-@ToString
-public class BossBarMeta
+@Value
+class BossBarMeta
 {
-    private BaseComponent title;
-    private BarColor color;
-    private BarStyle style;
-    private float progress;
-    private EnumSet<BarFlag> flags;
+    @With
+    BaseComponent title;
+    @With
+    BarColor color;
+    @With
+    BarStyle style;
+    @With
+    float progress;
+    @Getter(AccessLevel.NONE)
+    EnumSet<BarFlag> flags;
+    @With
+    boolean visible;
 
-    private boolean visible;
-
-    public BossBarMeta duplicate()
+    BossBarMeta(BaseComponent title, BarColor color, BarStyle style, float progress, Collection<BarFlag> flags, boolean visible)
     {
-        return new BossBarMeta( title.duplicate(), color, style, progress, EnumSet.copyOf( flags ), visible );
+        this.title = title;
+        this.color = color;
+        this.style = style;
+        this.progress = progress;
+        this.flags = flags.isEmpty() ? EnumSet.noneOf( BarFlag.class ) : EnumSet.copyOf( flags );
+        this.visible = visible;
     }
 
-    public void addFlags(BarFlag... flags)
+    Set<BarFlag> getFlags()
     {
-        this.flags.addAll( Arrays.asList( flags ) );
+        return Collections.unmodifiableSet( this.flags );
     }
 
-    public void removeFlag(BarFlag flag)
+    BossBarMeta withFlagsAdded(BarFlag... flags)
     {
-        this.flags.remove( flag );
+        EnumSet<BarFlag> newFlags = EnumSet.copyOf( this.flags );
+        newFlags.addAll( Arrays.asList( flags ) );
+        return new BossBarMeta( title, color, style, progress, newFlags, visible );
     }
 
-    public void removeFlags(BarFlag... flags)
+    BossBarMeta withFlagsRemoved(BarFlag... flags)
     {
-        this.flags.removeAll( Arrays.asList( flags ) );
+        EnumSet<BarFlag> newFlags = EnumSet.copyOf( this.flags );
+        Arrays.asList( flags ).forEach( newFlags::remove );
+        return new BossBarMeta( title, color, style, progress, newFlags, visible );
     }
 
-    public byte serializeFlags()
+    byte serializeFlags()
     {
         byte flagMask = 0x00;
-        if ( getFlags().contains( BarFlag.DARKEN_SCREEN ) )
+        if ( this.flags.contains( BarFlag.DARKEN_SCREEN ) )
         {
             flagMask |= 0x01;
         }
-        if ( getFlags().contains( BarFlag.PLAY_BOSS_MUSIC ) )
+        if ( this.flags.contains( BarFlag.PLAY_BOSS_MUSIC ) )
         {
             flagMask |= 0x02;
         }
-        if ( getFlags().contains( BarFlag.CREATE_WORLD_FOG ) )
+        if ( this.flags.contains( BarFlag.CREATE_WORLD_FOG ) )
         {
             flagMask |= 0x04;
         }
         return flagMask;
     }
 
-    public boolean hasFlag(BarFlag flag)
+    boolean hasFlag(BarFlag flag)
     {
         return this.flags.contains( flag );
     }

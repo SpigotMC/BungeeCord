@@ -1,27 +1,39 @@
 package net.md_5.bungee.bossbar;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.ToString;
 import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.BossBar;
 
+@ToString
 public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBossBarHandle
 {
     protected final UserConnection player;
+    @ToString.Exclude
     protected final BungeeBossBar bungeeBossBar;
-    protected BossBarMeta lastSendMeta;
+    // event loop only
+    BossBarMeta lastSendMeta;
+    // event loop only; false once removed from the bar or the player disconnected
+    private boolean active = true;
+    private final AtomicBoolean updateScheduled = new AtomicBoolean();
 
-    public BossBarHandle(UserConnection player, BungeeBossBar bungeeBossBar)
+    BossBarHandle(UserConnection player, BungeeBossBar bungeeBossBar)
     {
         this.player = player;
         this.bungeeBossBar = bungeeBossBar;
-        trySend();
     }
 
     public abstract void onServerSwitch();
 
     public abstract void onServerConnected();
 
-    public abstract void onPlayerDisconnect();
+    public final void onPlayerDisconnect()
+    {
+        active = false;
+        lastSendMeta = null;
+        bungeeBossBar.disconnectRemove( player, this );
+    }
 
     abstract void tryRemove();
 
@@ -38,85 +50,154 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
         }
     }
 
-    protected BossBar addPacket()
+    private void execute(Runnable task)
+    {
+        // always enqueue, even when already on the event loop, so that API
+        // calls are applied in the order they were made
+        player.getCh().getHandle().eventLoop().execute( task );
+    }
+
+    final void scheduleAdd()
+    {
+        execute( () ->
+        {
+            if ( !active )
+            {
+                return;
+            }
+            if ( player.getCh().isClosed() )
+            {
+                // the disconnect callback already ran (or will never see this handle)
+                active = false;
+                bungeeBossBar.disconnectRemove( player, this );
+                return;
+            }
+            player.getBungeeBossBarHandles().add( this );
+            trySend();
+        } );
+    }
+
+    final void scheduleRemove()
+    {
+        execute( () ->
+        {
+            if ( !active )
+            {
+                return;
+            }
+            active = false;
+            player.getBungeeBossBarHandles().remove( this );
+            tryRemove();
+        } );
+    }
+
+    final void scheduleUpdate()
+    {
+        if ( updateScheduled.compareAndSet( false, true ) )
+        {
+            execute( () ->
+            {
+                // reset before reading the meta, so a change made after this
+                // point schedules a new update
+                updateScheduled.set( false );
+                if ( active )
+                {
+                    trySend();
+                }
+            } );
+        }
+    }
+
+    private BossBar addPacket(BossBarMeta meta)
     {
         return new BossBar(
             bungeeBossBar.getUuid(),
             BossBar.Action.ADD,
-            bungeeBossBar.getTitle(),
-            bungeeBossBar.getProgress(),
-            bungeeBossBar.getColor().ordinal(),
-            bungeeBossBar.getStyle().ordinal(),
-            bungeeBossBar.getMeta().serializeFlags()
+            meta.getTitle(),
+            meta.getProgress(),
+            meta.getColor().ordinal(),
+            meta.getStyle().ordinal(),
+            meta.serializeFlags()
         );
     }
 
-    protected BossBar updateProgressPacket()
+    private BossBar updateProgressPacket(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_HEALTH );
-        packet.setHealth( bungeeBossBar.getProgress() );
+        packet.setHealth( meta.getProgress() );
         return packet;
     }
 
-    protected BossBar updateTitlePacket()
+    private BossBar updateTitlePacket(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_TITLE );
-        packet.setTitle( bungeeBossBar.getTitle() );
+        packet.setTitle( meta.getTitle() );
         return packet;
     }
 
-    protected BossBar updateColorAndDivision()
+    private BossBar updateColorAndDivision(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_STYLE );
-        packet.setColor( bungeeBossBar.getColor().ordinal() );
-        packet.setDivision( bungeeBossBar.getStyle().ordinal() );
+        packet.setColor( meta.getColor().ordinal() );
+        packet.setDivision( meta.getStyle().ordinal() );
         return packet;
     }
 
-    protected BossBar updateFlagsPacket()
+    private BossBar updateFlagsPacket(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_FLAGS );
-        packet.setFlags( bungeeBossBar.getMeta().serializeFlags() );
+        packet.setFlags( meta.serializeFlags() );
         return packet;
     }
 
-    protected void sendPackets()
+    /**
+     * Diffs one consistent snapshot of the bar against what the client last
+     * received and sends the difference. Event loop only.
+     */
+    protected final void sendPackets()
     {
+        if ( !active )
+        {
+            return;
+        }
+        BossBarMeta current = bungeeBossBar.getMeta();
+
+        // shall respect isVisible
+        if ( !current.isVisible() )
+        {
+            player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
+            lastSendMeta = null;
+            return;
+        }
+
         if ( lastSendMeta == null )
         {
-            lastSendMeta = bungeeBossBar.getMeta().duplicate();
-            player.unsafe().sendPacket( addPacket() );
-        } else
-        {
-
-            if ( !bungeeBossBar.isVisible() )
-            {
-                player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
-                lastSendMeta = null;
-                return;
-            }
-
-            if ( !lastSendMeta.getFlags().equals( bungeeBossBar.getFlags() ) )
-            {
-                player.unsafe().sendPacket( updateFlagsPacket() );
-            }
-
-            if ( !lastSendMeta.getTitle().equals( bungeeBossBar.getTitle() ) )
-            {
-                player.unsafe().sendPacket( updateTitlePacket() );
-            }
-
-            if ( lastSendMeta.getProgress() != bungeeBossBar.getProgress() )
-            {
-                player.unsafe().sendPacket( updateProgressPacket() );
-            }
-
-            if ( lastSendMeta.getColor() != bungeeBossBar.getColor() || lastSendMeta.getStyle() != bungeeBossBar.getStyle() )
-            {
-                player.unsafe().sendPacket( updateColorAndDivision() );
-            }
-
-            lastSendMeta = bungeeBossBar.getMeta().duplicate();
+            player.unsafe().sendPacket( addPacket( current ) );
+            lastSendMeta = current;
+            return;
         }
+
+        if ( !lastSendMeta.getFlags().equals( current.getFlags() ) )
+        {
+            player.unsafe().sendPacket( updateFlagsPacket( current ) );
+        }
+
+        if ( !lastSendMeta.getTitle().equals( current.getTitle() ) )
+        {
+            player.unsafe().sendPacket( updateTitlePacket( current ) );
+        }
+
+        if ( lastSendMeta.getProgress() != current.getProgress() )
+        {
+            player.unsafe().sendPacket( updateProgressPacket( current ) );
+        }
+
+        if ( lastSendMeta.getColor() != current.getColor() || lastSendMeta.getStyle() != current.getStyle() )
+        {
+            player.unsafe().sendPacket( updateColorAndDivision( current ) );
+        }
+
+        // snapshots are immutable, no copy needed
+        lastSendMeta = current;
     }
 }

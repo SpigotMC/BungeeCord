@@ -8,7 +8,8 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.UUID;
-import lombok.AccessLevel;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
@@ -28,8 +29,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Getter
     private final UUID uuid = UUID.randomUUID();
     private final Map<UserConnection, BossBarHandle> players = Collections.synchronizedMap( new IdentityHashMap<>() );
-    @Getter(AccessLevel.PACKAGE)
-    private final BossBarMeta meta;
+    private final AtomicReference<BossBarMeta> meta;
 
     @Getter
     @ToString.Exclude
@@ -41,7 +41,12 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
         Preconditions.checkArgument( color != null, "color" );
         Preconditions.checkArgument( style != null, "style" );
         Preconditions.checkArgument( 0 <= progress && progress <= 1, "Progress may not be lower than 0 or greater than 1" );
-        this.meta = new BossBarMeta( title, color, style, progress, EnumSet.noneOf( BarFlag.class ), true );
+        this.meta = new AtomicReference<>( new BossBarMeta( title.duplicate(), color, style, progress, EnumSet.noneOf( BarFlag.class ), true ) );
+    }
+
+    BossBarMeta getMeta()
+    {
+        return this.meta.get();
     }
 
     @Override
@@ -55,13 +60,16 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     {
         Preconditions.checkArgument( player != null, "player" );
         UserConnection connection = (UserConnection) player;
-        if ( !canBeAdded( player ) || this.players.containsKey( connection ) )
+        if ( !canBeAdded( player ) )
         {
             return false;
         }
         BossBarHandle handle = BossBarHandle.forPlayer( connection, this );
-        this.players.put( connection, handle );
-        connection.getBungeeBossBarHandles().add( handle );
+        if ( this.players.putIfAbsent( connection, handle ) != null )
+        {
+            return false;
+        }
+        handle.scheduleAdd();
         return true;
     }
 
@@ -79,20 +87,19 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public boolean removePlayer(ProxiedPlayer player)
     {
         Preconditions.checkArgument( player != null, "player" );
-        UserConnection connection = (UserConnection) player;
-        if ( !this.players.containsKey( player ) )
+        BossBarHandle handle = this.players.remove( (UserConnection) player );
+        if ( handle == null )
         {
             return false;
         }
-        BossBarHandle handle = this.players.remove( connection );
-        connection.getBungeeBossBarHandles().remove( handle );
-        handle.tryRemove();
+        handle.scheduleRemove();
         return true;
     }
 
-    public void disconnectRemove(UserConnection userConnection)
+    // drops the handle without sending anything, because the player is gone
+    void disconnectRemove(UserConnection userConnection, BossBarHandle handle)
     {
-        players.remove( userConnection );
+        players.remove( userConnection, handle );
     }
 
     @Override
@@ -108,12 +115,12 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public void removeAllPlayers()
     {
-        this.players.forEach( (player, handle) ->
+        // remove one by one, so players added concurrently are either removed
+        // properly or kept, never silently dropped
+        for ( UserConnection player : ImmutableList.copyOf( this.players.keySet() ) )
         {
-            player.getBungeeBossBarHandles().remove( handle );
-            handle.tryRemove();
-        } );
-        this.players.clear();
+            removePlayer( player );
+        }
     }
 
     @Override
@@ -131,86 +138,85 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public BaseComponent getTitle()
     {
-        return this.meta.getTitle();
+        // copy, so callers can't mutate the snapshot that handles diff against
+        return this.meta.get().getTitle().duplicate();
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar setTitle(BaseComponent title)
     {
-        this.meta.setTitle( title );
-        this.publishUpdate();
+        Preconditions.checkArgument( title != null, "title" );
+        BaseComponent copy = title.duplicate();
+        this.updateMeta( meta -> meta.withTitle( copy ) );
         return this;
     }
 
     @Override
     public BarColor getColor()
     {
-        return this.meta.getColor();
+        return this.meta.get().getColor();
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar setColor(BarColor color)
     {
-        this.meta.setColor( color );
-        this.publishUpdate();
+        Preconditions.checkArgument( color != null, "color" );
+        this.updateMeta( meta -> meta.withColor( color ) );
         return this;
     }
 
     @Override
     public float getProgress()
     {
-        return this.meta.getProgress();
+        return this.meta.get().getProgress();
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar setProgress(float progress)
     {
         Preconditions.checkArgument( 0 <= progress && progress <= 1, "Progress may not be lower than 0 or greater than 1" );
-        this.meta.setProgress( progress );
-        this.publishUpdate();
+        this.updateMeta( meta -> meta.withProgress( progress ) );
         return this;
     }
 
     @Override
     public BarStyle getStyle()
     {
-        return this.meta.getStyle();
+        return this.meta.get().getStyle();
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar setStyle(BarStyle style)
     {
-        this.meta.setStyle( style );
-        this.publishUpdate();
+        Preconditions.checkArgument( style != null, "style" );
+        this.updateMeta( meta -> meta.withStyle( style ) );
         return this;
     }
 
     @Override
     public boolean isVisible()
     {
-        return this.meta.isVisible();
+        return this.meta.get().isVisible();
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar setVisible(boolean visible)
     {
-        this.meta.setVisible( visible );
-        this.publishUpdate();
+        this.updateMeta( meta -> meta.withVisible( visible ) );
         return this;
     }
 
     @Override
     public Collection<BarFlag> getFlags()
     {
-        return ImmutableList.copyOf( this.meta.getFlags() );
+        return ImmutableList.copyOf( this.meta.get().getFlags() );
     }
 
     @Override
     public net.md_5.bungee.api.boss.BossBar addFlags(BarFlag... flags)
     {
         Preconditions.checkArgument( flags != null, "flags" );
-        this.meta.addFlags( flags );
-        this.publishUpdate();
+        this.updateMeta( meta -> meta.withFlagsAdded( flags ) );
         return this;
     }
 
@@ -218,8 +224,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public net.md_5.bungee.api.boss.BossBar removeFlag(BarFlag flag)
     {
         Preconditions.checkArgument( flag != null, "flag" );
-        this.meta.removeFlag( flag );
-        this.publishUpdate();
+        this.updateMeta( meta -> meta.withFlagsRemoved( flag ) );
         return this;
     }
 
@@ -227,19 +232,23 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public net.md_5.bungee.api.boss.BossBar removeFlags(BarFlag... flags)
     {
         Preconditions.checkArgument( flags != null, "flags" );
-        this.meta.removeFlags( flags );
-        this.publishUpdate();
+        this.updateMeta( meta -> meta.withFlagsRemoved( flags ) );
         return this;
     }
 
     @Override
     public boolean hasFlag(BarFlag flag)
     {
-        return this.meta.hasFlag( flag );
+        return this.meta.get().hasFlag( flag );
     }
 
-    private void publishUpdate()
+    private void updateMeta(UnaryOperator<BossBarMeta> change)
     {
-        players.values().forEach( BossBarHandle::trySend );
+        this.meta.updateAndGet( change );
+        // copy first, so no packet work happens while holding the map's lock
+        for ( BossBarHandle handle : ImmutableList.copyOf( this.players.values() ) )
+        {
+            handle.scheduleUpdate();
+        }
     }
 }
