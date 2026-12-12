@@ -13,10 +13,13 @@ import java.util.UUID;
 import java.util.logging.Level;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.config.ServerInfo;
+import net.md_5.bungee.api.event.PlayerProfileCompleteEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.event.ServerConnectedEvent;
 import net.md_5.bungee.api.event.ServerKickEvent;
@@ -115,25 +118,50 @@ public class ServerConnector extends PacketHandler
 
         if ( BungeeCord.getInstance().config.isIpForward() && user.getSocketAddress() instanceof InetSocketAddress )
         {
-            String newHost = copiedHandshake.getHost() + "\00" + AddressUtil.sanitizeAddress( user.getAddress() ) + "\00" + user.getUUID();
+            String sanitizedAddress = AddressUtil.sanitizeAddress( user.getAddress() );
+            StringBuilder newHostBuilder = new StringBuilder( copiedHandshake.getHost().length() + sanitizedAddress.length() + user.getUUID().length() + 2 );
+            newHostBuilder.append( copiedHandshake.getHost() )
+                .append( '\00' )
+                .append( sanitizedAddress )
+                .append( '\00' )
+                .append( user.getUUID() );
 
-            LoginResult profile = user.getPendingConnection().getLoginProfile();
-            if ( profile != null && profile.getProperties() != null && profile.getProperties().length > 0 )
+            Callback<PlayerProfileCompleteEvent> profileCompleteDone = (result, ex) ->
             {
-                newHost += "\00" + LoginResult.GSON.toJson( profile.getProperties() );
-            }
-            copiedHandshake.setHost( newHost );
+                if ( ex != null )
+                {
+                    user.disconnect( new TextComponent( "Error whilst completing player profile: " + ex.getMessage() ) );
+                    bungee.getLogger().log( Level.SEVERE, "Error whilst completing player profile", ex );
+                    return;
+                }
+                LoginResult profile = user.getPendingConnection().getLoginProfile();
+                if ( profile == null )
+                {
+                    profile = new LoginResult( user.getUUID(), user.getName(), null );
+                }
+                profile.updateProperties( result.getProperties() );
+                if ( profile.getProperties().length > 0 )
+                {
+                    newHostBuilder.append( '\00' ).append( LoginResult.GSON.toJson( profile.getProperties() ) );
+                }
+                user.getPendingConnection().setLoginProfile( profile );
+                copiedHandshake.setHost( newHostBuilder.toString() );
+                channel.write( copiedHandshake );
+
+                channel.setProtocol( Protocol.LOGIN );
+                channel.write( new LoginRequest( user.getName(), null, user.getRewriteId() ) );
+            };
+            bungee.getPluginManager().callEvent( new PlayerProfileCompleteEvent( user, user.getPendingConnection().getProfileProperties(), profileCompleteDone ) );
         } else if ( !user.getExtraDataInHandshake().isEmpty() )
         {
             // Only restore the extra data if IP forwarding is off.
             // TODO: Add support for this data with IP forwarding.
             copiedHandshake.setHost( copiedHandshake.getHost() + user.getExtraDataInHandshake() );
+            channel.write( copiedHandshake );
+
+            channel.setProtocol( Protocol.LOGIN );
+            channel.write( new LoginRequest( user.getName(), null, user.getRewriteId() ) );
         }
-
-        channel.write( copiedHandshake );
-
-        channel.setProtocol( Protocol.LOGIN );
-        channel.write( new LoginRequest( user.getName(), null, user.getRewriteId() ) );
     }
 
     @Override

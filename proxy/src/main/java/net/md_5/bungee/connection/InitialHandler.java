@@ -1,6 +1,7 @@
 package net.md_5.bungee.connection;
 
 import com.google.common.base.Preconditions;
+import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import io.netty.buffer.Unpooled;
 import java.math.BigInteger;
@@ -11,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -19,6 +22,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import javax.crypto.SecretKey;
 import lombok.AllArgsConstructor;
@@ -43,6 +47,7 @@ import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.PendingConnection;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 import net.md_5.bungee.api.event.LoginEvent;
 import net.md_5.bungee.api.event.PlayerHandshakeEvent;
 import net.md_5.bungee.api.event.PostLoginEvent;
@@ -62,6 +67,7 @@ import net.md_5.bungee.protocol.PacketWrapper;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.PlayerPublicKey;
+import net.md_5.bungee.protocol.data.Property;
 import net.md_5.bungee.protocol.packet.ApplyOptions;
 import net.md_5.bungee.protocol.packet.CookieRequest;
 import net.md_5.bungee.protocol.packet.CookieResponse;
@@ -149,6 +155,7 @@ public class InitialHandler extends PacketHandler implements PendingConnection
     private UUID rewriteId;
     @Getter
     private LoginResult loginProfile;
+    private final Map<String, ProfileProperty> apiProperties = new ConcurrentHashMap<>(); // should be kept in sync whenever login result updates
     @Getter
     private boolean legacy;
     @Getter
@@ -578,7 +585,7 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                     LoginResult obj = LoginResult.GSON.fromJson( result, LoginResult.class );
                     if ( obj != null && obj.getId() != null )
                     {
-                        loginProfile = obj;
+                        setLoginProfile( obj );
                         name = obj.getName();
                         uniqueId = Util.getUUID( obj.getId() );
                         if ( pendingSessionKeys != null )
@@ -950,6 +957,40 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             unsafe.sendPacket( new LoginPayloadRequest( id, channel, data ) );
         } );
         return future;
+    }
+
+    @Override
+    public Collection<ProfileProperty> getProfileProperties()
+    {
+        return this.apiProperties.isEmpty() ? Collections.emptyList() : ImmutableList.copyOf( this.apiProperties.values() );
+    }
+
+    @Override
+    public boolean hasProfileProperty(ProfileProperty property)
+    {
+        Preconditions.checkArgument( property != null, "property" );
+        return this.apiProperties.containsValue( property );
+    }
+
+    @Override
+    public boolean hasProfileProperty(String propertyName)
+    {
+        Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
+        return this.apiProperties.containsKey( propertyName );
+    }
+
+    public void setLoginProfile(LoginResult loginProfile)
+    {
+        this.loginProfile = loginProfile;
+        // update API properties
+        this.apiProperties.clear();
+        if ( loginProfile != null && loginProfile.getProperties() != null )
+        {
+            for ( Property property : loginProfile.getProperties() )
+            {
+                this.apiProperties.put( property.getName(), new ProfileProperty( property.getName(), property.getValue(), property.getSignature() ) );
+            }
+        }
     }
 
     // this method is used for event execution

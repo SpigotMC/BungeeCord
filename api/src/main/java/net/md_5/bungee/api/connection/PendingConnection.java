@@ -1,9 +1,11 @@
 package net.md_5.bungee.api.connection;
 
 import java.net.InetSocketAddress;
+import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.md_5.bungee.api.config.ListenerInfo;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 
 /**
  * Represents a user attempting to log into the proxy.
@@ -123,4 +125,30 @@ public interface PendingConnection extends Connection
      * 1.13
      */
     CompletableFuture<byte[]> sendData(String channel, byte[] data);
+
+    /**
+     * Returns an immutable copy of the profile properties this connection has. The result of
+     * the return value may be different depending if the properties are accessed before or after
+     * {@link net.md_5.bungee.api.event.PlayerProfileCompleteEvent} has been called.
+     *
+     * @return profile properties
+     */
+    Collection<ProfileProperty> getProfileProperties();
+
+    /**
+     * Check whether the given profile property is present for this connection.
+     *
+     * @param property property to check
+     * @return <code>true</code> if present, <code>false</code> otherwise.
+     */
+    boolean hasProfileProperty(ProfileProperty property);
+
+    /**
+     * Check whether the given profile property name has an associated profile property
+     * for this connection.
+     *
+     * @param propertyName property name to check
+     * @return <code>true</code> if present, <code>false</code> otherwise.
+     */
+    boolean hasProfileProperty(String propertyName);
 }
