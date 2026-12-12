@@ -8,9 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
+import net.md_5.bungee.nbt.Tag;
+import net.md_5.bungee.nbt.TypedTag;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.util.TagUtil;
 
 @Data
 @NoArgsConstructor
@@ -40,7 +43,14 @@ public class ResourcePackRequest extends DefinedPacket
             forced = buf.readBoolean();
             if ( buf.readBoolean() )
             {
-                promptMessage = ComponentSerializer.deserialize( readString( buf ) );
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+                {
+                    Tag tag = readTag( buf, protocolVersion );
+                    promptMessage = ComponentSerializer.deserialize( TagUtil.toJson( (TypedTag) tag ) );
+                } else
+                {
+                    promptMessage = ComponentSerializer.deserialize( readString( buf ) );
+                }
             }
         }
     }
@@ -61,7 +71,13 @@ public class ResourcePackRequest extends DefinedPacket
             buf.writeBoolean( promptMessage != null );
             if ( promptMessage != null )
             {
-                writeString( ComponentSerializer.toString( promptMessage ), buf );
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+                {
+                    writeTag( TagUtil.fromJson( ComponentSerializer.toJson( promptMessage ) ), buf, protocolVersion );
+                } else
+                {
+                    writeString( ComponentSerializer.toString( promptMessage ), buf );
+                }
             }
         }
     }

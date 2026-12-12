@@ -33,7 +33,7 @@ public final class ModernResourcePackHandler extends ResourcePackHandler
     public Collection<ResourcePackInfo> getAppliedResourcePacks()
     {
         // copy is enforced in the API
-        return pendingResourcePacks.values();
+        return appliedResourcePacks.values();
     }
 
     @Override
@@ -106,7 +106,7 @@ public final class ModernResourcePackHandler extends ResourcePackHandler
         UUID id = response.getId();
         List<ResourcePackInfo> list = outstanding.get( id );
         boolean peek = response.getResult().isIntermediate();
-        ResourcePackInfo queued = peek ? list.get( 0 ) : list.remove( 0 );
+        ResourcePackInfo queued = list.isEmpty() ? null : peek ? list.get( 0 ) : list.remove( 0 );
         PlayerResourcePackStatusEvent.Status eventStatus = PlayerResourcePackStatusEvent.Status.values()[response.getResult().ordinal()];
 
         PlayerResourcePackStatusEvent event = bungee.getPluginManager()
