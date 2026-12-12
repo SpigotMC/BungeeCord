@@ -7,8 +7,8 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
-import net.md_5.bungee.protocol.PlayerPublicKey;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.data.PlayerPublicKey;
 import net.md_5.bungee.protocol.packet.PlayerListItem.Item;
 
 @Data
@@ -58,8 +58,14 @@ public class PlayerListItemUpdate extends DefinedPacket
                     case UPDATE_DISPLAY_NAME:
                         if ( buf.readBoolean() )
                         {
-                            item.displayName = DefinedPacket.readString( buf );
+                            item.displayName = DefinedPacket.readBaseComponent( buf, protocolVersion );
                         }
+                        break;
+                    case UPDATE_LIST_ORDER:
+                        item.listOrder = DefinedPacket.readVarInt( buf );
+                        break;
+                    case UPDATE_HAT:
+                        item.showHat = buf.readBoolean();
                         break;
                 }
             }
@@ -106,8 +112,14 @@ public class PlayerListItemUpdate extends DefinedPacket
                         buf.writeBoolean( item.displayName != null );
                         if ( item.displayName != null )
                         {
-                            DefinedPacket.writeString( item.displayName, buf );
+                            DefinedPacket.writeBaseComponent( item.displayName, buf, protocolVersion );
                         }
+                        break;
+                    case UPDATE_LIST_ORDER:
+                        DefinedPacket.writeVarInt( item.listOrder, buf );
+                        break;
+                    case UPDATE_HAT:
+                        buf.writeBoolean( item.showHat );
                         break;
                 }
             }
@@ -128,6 +140,8 @@ public class PlayerListItemUpdate extends DefinedPacket
         UPDATE_GAMEMODE,
         UPDATE_LISTED,
         UPDATE_LATENCY,
-        UPDATE_DISPLAY_NAME;
+        UPDATE_DISPLAY_NAME,
+        UPDATE_LIST_ORDER,
+        UPDATE_HAT;
     }
 }

@@ -36,7 +36,6 @@
         <module name="SuppressWarningsHolder"/>
 
         <!-- See http://checkstyle.sourceforge.net/config_imports.html -->
-        <module name="AvoidStarImport"/>
         <module name="ImportOrder">
             <property name="option" value="above"/>
             <property name="ordered" value="true"/>
@@ -75,9 +74,6 @@
             <property name="option" value="nl"/>
         </module>
         <module name="RightCurly"/>
-
-        <!-- See http://checkstyle.sourceforge.net/config_design.html -->
-        <module name="FinalClass"/>
 
         <!-- See http://checkstyle.sourceforge.net/config_misc.html -->
         <module name="ArrayTypeStyle"/>

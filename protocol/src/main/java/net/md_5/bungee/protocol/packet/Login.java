@@ -7,11 +7,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import net.md_5.bungee.nbt.Tag;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
-import net.md_5.bungee.protocol.Location;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import se.llbit.nbt.Tag;
+import net.md_5.bungee.protocol.data.Location;
 
 @Data
 @NoArgsConstructor
@@ -22,8 +22,8 @@ public class Login extends DefinedPacket
 
     private int entityId;
     private boolean hardcore;
-    private short gameMode;
-    private short previousGameMode;
+    private int gameMode;
+    private int previousGameMode;
     private Set<String> worldNames;
     private Tag dimensions;
     private Object dimension;
@@ -36,9 +36,14 @@ public class Login extends DefinedPacket
     private int simulationDistance;
     private boolean reducedDebugInfo;
     private boolean normalRespawn;
+    private boolean limitedCrafting;
     private boolean debug;
     private boolean flat;
     private Location deathLocation;
+    private int portalCooldown;
+    private int seaLevel;
+    private boolean onlineMode;
+    private boolean secureProfile;
 
     @Override
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
@@ -48,10 +53,16 @@ public class Login extends DefinedPacket
         {
             hardcore = buf.readBoolean();
         }
-        gameMode = buf.readUnsignedByte();
+        if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            gameMode = buf.readUnsignedByte();
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            previousGameMode = buf.readUnsignedByte();
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                previousGameMode = buf.readUnsignedByte();
+            }
 
             worldNames = new HashSet<>();
             int worldCount = readVarInt( buf );
@@ -60,19 +71,25 @@ public class Login extends DefinedPacket
                 worldNames.add( readString( buf ) );
             }
 
-            dimensions = readTag( buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                dimensions = readTag( buf, protocolVersion );
+            }
         }
 
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
             if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
             {
-                dimension = readTag( buf );
-            } else
+                dimension = readTag( buf, protocolVersion );
+            } else if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
             {
                 dimension = readString( buf );
             }
-            worldName = readString( buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                worldName = readString( buf );
+            }
         } else if ( protocolVersion > ProtocolConstants.MINECRAFT_1_9 )
         {
             dimension = buf.readInt();
@@ -80,7 +97,7 @@ public class Login extends DefinedPacket
         {
             dimension = (int) buf.readByte();
         }
-        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 )
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 && protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
         {
             seed = buf.readLong();
         }
@@ -115,9 +132,37 @@ public class Login extends DefinedPacket
         {
             normalRespawn = buf.readBoolean();
         }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            limitedCrafting = buf.readBoolean();
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
+            {
+                dimension = readVarInt( buf );
+            } else
+            {
+                dimension = readString( buf );
+            }
+            worldName = readString( buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                seed = buf.readLong();
+            }
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+            {
+                gameMode = readVarInt( buf );
+                previousGameMode = readVarInt( buf );
+            } else
+            {
+                gameMode = buf.readUnsignedByte();
+                previousGameMode = buf.readByte();
+            }
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            debug = buf.readBoolean();
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                debug = buf.readBoolean();
+            }
             flat = buf.readBoolean();
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_19 )
@@ -126,6 +171,22 @@ public class Login extends DefinedPacket
             {
                 deathLocation = new Location( readString( buf ), buf.readLong() );
             }
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20 )
+        {
+            portalCooldown = readVarInt( buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_2 )
+        {
+            seaLevel = readVarInt( buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_2 )
+        {
+            onlineMode = buf.readBoolean();
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
+        {
+            secureProfile = buf.readBoolean();
         }
     }
 
@@ -137,10 +198,16 @@ public class Login extends DefinedPacket
         {
             buf.writeBoolean( hardcore );
         }
-        buf.writeByte( gameMode );
+        if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            buf.writeByte( gameMode );
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            buf.writeByte( previousGameMode );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                buf.writeByte( previousGameMode );
+            }
 
             writeVarInt( worldNames.size(), buf );
             for ( String world : worldNames )
@@ -148,19 +215,25 @@ public class Login extends DefinedPacket
                 writeString( world, buf );
             }
 
-            writeTag( dimensions, buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                writeTag( dimensions, buf, protocolVersion );
+            }
         }
 
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
             if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
             {
-                writeTag( (Tag) dimension, buf );
-            } else
+                writeTag( (Tag) dimension, buf, protocolVersion );
+            } else if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
             {
                 writeString( (String) dimension, buf );
             }
-            writeString( worldName, buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                writeString( worldName, buf );
+            }
         } else if ( protocolVersion > ProtocolConstants.MINECRAFT_1_9 )
         {
             buf.writeInt( (Integer) dimension );
@@ -170,7 +243,10 @@ public class Login extends DefinedPacket
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 )
         {
-            buf.writeLong( seed );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                buf.writeLong( seed );
+            }
         }
         if ( protocolVersion < ProtocolConstants.MINECRAFT_1_14 )
         {
@@ -203,9 +279,37 @@ public class Login extends DefinedPacket
         {
             buf.writeBoolean( normalRespawn );
         }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            buf.writeBoolean( limitedCrafting );
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
+            {
+                writeVarInt( (Integer) dimension, buf );
+            } else
+            {
+                writeString( (String) dimension, buf );
+            }
+            writeString( worldName, buf );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                buf.writeLong( seed );
+            }
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+            {
+                writeVarInt( gameMode, buf );
+                writeVarInt( previousGameMode, buf );
+            } else
+            {
+                buf.writeByte( gameMode );
+                buf.writeByte( previousGameMode );
+            }
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            buf.writeBoolean( debug );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                buf.writeBoolean( debug );
+            }
             buf.writeBoolean( flat );
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_19 )
@@ -219,6 +323,22 @@ public class Login extends DefinedPacket
             {
                 buf.writeBoolean( false );
             }
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20 )
+        {
+            writeVarInt( portalCooldown, buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_2 )
+        {
+            writeVarInt( seaLevel, buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_2 )
+        {
+            buf.writeBoolean( onlineMode );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
+        {
+            buf.writeBoolean( secureProfile );
         }
     }
 

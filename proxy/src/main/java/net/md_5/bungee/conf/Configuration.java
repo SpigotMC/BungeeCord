@@ -1,7 +1,6 @@
 package net.md_5.bungee.conf;
 
 import com.google.common.base.Preconditions;
-import gnu.trove.map.TMap;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
@@ -45,7 +44,7 @@ public class Configuration implements ProxyConfig
     /**
      * Set of all servers.
      */
-    private TMap<String, ServerInfo> servers;
+    private Map<String, ServerInfo> servers;
     /**
      * Should we check minecraft.net auth.
      */
@@ -75,6 +74,9 @@ public class Configuration implements ProxyConfig
     private int compressionThreshold = 256;
     private boolean preventProxyConnections;
     private boolean forgeSupport;
+    private boolean rejectTransfers;
+    private int maxPacketsPerSecond = 1 << 12;
+    private int maxPacketDataPerSecond = 1 << 25;
 
     public void load()
     {
@@ -113,6 +115,9 @@ public class Configuration implements ProxyConfig
         resourcePackHash = adapter.getString( "resource_pack_sha1", resourcePackHash );
         resourcePackForced = adapter.getBoolean( "resource_pack_forced", resourcePackForced );
         forgeSupport = adapter.getBoolean( "forge_support", forgeSupport );
+        rejectTransfers = adapter.getBoolean( "reject_transfers", rejectTransfers );
+        maxPacketsPerSecond = adapter.getInt( "max_packets_per_second", maxPacketsPerSecond );
+        maxPacketDataPerSecond = adapter.getInt( "max_packets_data_per_second", maxPacketDataPerSecond );
 
         disabledCommands = new CaseInsensitiveSet( (Collection<String>) adapter.getList( "disabled_commands", Arrays.asList( "disabledcommandhere" ) ) );
 

@@ -1,13 +1,18 @@
 package net.md_5.bungee.protocol.packet;
 
 import io.netty.buffer.ByteBuf;
+import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.util.Either;
 
 @Data
 @NoArgsConstructor
@@ -21,12 +26,14 @@ public class Team extends DefinedPacket
      * 0 - create, 1 remove, 2 info update, 3 player add, 4 player remove.
      */
     private byte mode;
-    private String displayName;
-    private String prefix;
-    private String suffix;
-    private String nameTagVisibility;
-    private String collisionRule;
-    private int color;
+    private Either<String, BaseComponent> displayName;
+    private Either<String, BaseComponent> prefix;
+    private Either<String, BaseComponent> suffix;
+    //
+    private Either<String, NameTagVisibility> nameTagVisibility;
+    private Either<String, CollisionRule> collisionRule;
+    //
+    private Optional<Integer> color;
     private byte friendlyFire;
     private String[] players;
 
@@ -48,23 +55,45 @@ public class Team extends DefinedPacket
         mode = buf.readByte();
         if ( mode == 0 || mode == 2 )
         {
-            displayName = readString( buf );
-            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_13 )
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_2 )
             {
-                prefix = readString( buf );
-                suffix = readString( buf );
-            }
-            friendlyFire = buf.readByte();
-            nameTagVisibility = readString( buf );
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_9 )
+                displayName = readEitherBaseComponent( buf, protocolVersion, false );
+                prefix = readEitherBaseComponent( buf, protocolVersion, false );
+                suffix = readEitherBaseComponent( buf, protocolVersion, false );
+                nameTagVisibility = Either.right( NameTagVisibility.BY_ID[readVarInt( buf )] );
+                collisionRule = Either.right( CollisionRule.BY_ID[readVarInt( buf )] );
+                color = readOptional( DefinedPacket::readVarInt, buf );
+                friendlyFire = buf.readByte();
+            } else
             {
-                collisionRule = readString( buf );
-            }
-            color = ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 ) ? readVarInt( buf ) : buf.readByte();
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 )
-            {
-                prefix = readString( buf );
-                suffix = readString( buf );
+                if ( protocolVersion < ProtocolConstants.MINECRAFT_1_13 )
+                {
+                    displayName = readEitherBaseComponent( buf, protocolVersion, true );
+                    prefix = readEitherBaseComponent( buf, protocolVersion, true );
+                    suffix = readEitherBaseComponent( buf, protocolVersion, true );
+                } else
+                {
+                    displayName = readEitherBaseComponent( buf, protocolVersion, false );
+                }
+                friendlyFire = buf.readByte();
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_5 )
+                {
+                    nameTagVisibility = Either.right( NameTagVisibility.BY_ID[readVarInt( buf )] );
+                    collisionRule = Either.right( CollisionRule.BY_ID[readVarInt( buf )] );
+                } else
+                {
+                    nameTagVisibility = Either.left( readString( buf ) );
+                    if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_9 )
+                    {
+                        collisionRule = Either.left( readString( buf ) );
+                    }
+                }
+                color = Optional.of( ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 ) ? readVarInt( buf ) : buf.readByte() );
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 )
+                {
+                    prefix = readEitherBaseComponent( buf, protocolVersion, false );
+                    suffix = readEitherBaseComponent( buf, protocolVersion, false );
+                }
             }
         }
         if ( mode == 0 || mode == 3 || mode == 4 )
@@ -85,27 +114,47 @@ public class Team extends DefinedPacket
         buf.writeByte( mode );
         if ( mode == 0 || mode == 2 )
         {
-            writeString( displayName, buf );
-            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_13 )
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_2 )
             {
-                writeString( prefix, buf );
-                writeString( suffix, buf );
-            }
-            buf.writeByte( friendlyFire );
-            writeString( nameTagVisibility, buf );
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_9 )
-            {
-                writeString( collisionRule, buf );
-            }
+                writeEitherBaseComponent( displayName, buf, protocolVersion );
+                writeEitherBaseComponent( prefix, buf, protocolVersion );
+                writeEitherBaseComponent( suffix, buf, protocolVersion );
+                writeVarInt( nameTagVisibility.getRight().ordinal(), buf );
+                writeVarInt( collisionRule.getRight().ordinal(), buf );
+                writeOptional( color, DefinedPacket::writeVarInt, buf );
+                buf.writeByte( friendlyFire );
 
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 )
-            {
-                writeVarInt( color, buf );
-                writeString( prefix, buf );
-                writeString( suffix, buf );
             } else
             {
-                buf.writeByte( color );
+                writeEitherBaseComponent( displayName, buf, protocolVersion );
+                if ( protocolVersion < ProtocolConstants.MINECRAFT_1_13 )
+                {
+                    writeEitherBaseComponent( prefix, buf, protocolVersion );
+                    writeEitherBaseComponent( suffix, buf, protocolVersion );
+                }
+                buf.writeByte( friendlyFire );
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_5 )
+                {
+                    writeVarInt( nameTagVisibility.getRight().ordinal(), buf );
+                    writeVarInt( collisionRule.getRight().ordinal(), buf );
+                } else
+                {
+                    writeString( nameTagVisibility.getLeft(), buf );
+                    if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_9 )
+                    {
+                        writeString( collisionRule.getLeft(), buf );
+                    }
+                }
+
+                if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_13 )
+                {
+                    writeVarInt( color.get(), buf );
+                    writeEitherBaseComponent( prefix, buf, protocolVersion );
+                    writeEitherBaseComponent( suffix, buf, protocolVersion );
+                } else
+                {
+                    buf.writeByte( color.get() );
+                }
             }
         }
         if ( mode == 0 || mode == 3 || mode == 4 )
@@ -122,5 +171,35 @@ public class Team extends DefinedPacket
     public void handle(AbstractPacketHandler handler) throws Exception
     {
         handler.handle( this );
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public enum NameTagVisibility
+    {
+
+        ALWAYS( "always" ),
+        NEVER( "never" ),
+        HIDE_FOR_OTHER_TEAMS( "hideForOtherTeams" ),
+        HIDE_FOR_OWN_TEAM( "hideForOwnTeam" );
+        //
+        private final String key;
+        //
+        private static final NameTagVisibility[] BY_ID = values();
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public enum CollisionRule
+    {
+
+        ALWAYS( "always" ),
+        NEVER( "never" ),
+        PUSH_OTHER_TEAMS( "pushOtherTeams" ),
+        PUSH_OWN_TEAM( "pushOwnTeam" );
+        //
+        private final String key;
+        //
+        private static final CollisionRule[] BY_ID = CollisionRule.values();
     }
 }

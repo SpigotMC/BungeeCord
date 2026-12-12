@@ -1,26 +1,107 @@
 package net.md_5.bungee.protocol;
 
-import com.google.common.base.Charsets;
+import com.google.common.base.Function;
 import com.google.common.base.Preconditions;
+import com.google.gson.JsonElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufInputStream;
 import io.netty.buffer.ByteBufOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
-import se.llbit.nbt.NamedTag;
-import se.llbit.nbt.Tag;
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ComponentStyle;
+import net.md_5.bungee.nbt.NamedTag;
+import net.md_5.bungee.nbt.Tag;
+import net.md_5.bungee.nbt.TypedTag;
+import net.md_5.bungee.nbt.limit.NBTLimiter;
+import net.md_5.bungee.nbt.type.EndTag;
+import net.md_5.bungee.protocol.data.NumberFormat;
+import net.md_5.bungee.protocol.data.PlayerPublicKey;
+import net.md_5.bungee.protocol.data.Property;
+import net.md_5.bungee.protocol.util.Either;
+import net.md_5.bungee.protocol.util.TagUtil;
 
 @RequiredArgsConstructor
 public abstract class DefinedPacket
 {
+
+    public static <T> Optional<T> readOptional(Function<ByteBuf, T> reader, ByteBuf buf)
+    {
+        return buf.readBoolean() ? Optional.of( reader.apply( buf ) ) : Optional.empty();
+    }
+
+    public static <T> T readNullable(Function<ByteBuf, T> reader, ByteBuf buf)
+    {
+        return buf.readBoolean() ? reader.apply( buf ) : null;
+    }
+
+    public static <T> void writeOptional(Optional<T> t0, BiConsumer<T, ByteBuf> writer, ByteBuf buf)
+    {
+        if ( t0.isPresent() )
+        {
+            buf.writeBoolean( true );
+            writer.accept( t0.get(), buf );
+        } else
+        {
+            buf.writeBoolean( false );
+        }
+    }
+
+    public static <T> void writeNullable(T t0, BiConsumer<T, ByteBuf> writer, ByteBuf buf)
+    {
+        if ( t0 != null )
+        {
+            buf.writeBoolean( true );
+            writer.accept( t0, buf );
+        } else
+        {
+            buf.writeBoolean( false );
+        }
+    }
+
+    public static <T> T readLengthPrefixed(Function<ByteBuf, T> reader, ByteBuf buf, int maxSize)
+    {
+        int size = readVarInt( buf );
+
+        if ( size > maxSize )
+        {
+            throw new OverflowPacketException( "Cannot read length prefixed with limit " + maxSize + " (got size of " + size + ")" );
+        }
+
+        return reader.apply( buf.readSlice( size ) );
+    }
+
+    public static <T> void writeLengthPrefixed(T value, BiConsumer<T, ByteBuf> writer, ByteBuf buf, int maxSize)
+    {
+        ByteBuf tempBuffer = buf.alloc().buffer();
+        try
+        {
+            writer.accept( value, tempBuffer );
+
+            if ( tempBuffer.readableBytes() > maxSize )
+            {
+                throw new OverflowPacketException( "Cannot write length prefixed with limit " + maxSize + " (got size of " + tempBuffer.readableBytes() + ")" );
+            }
+
+            writeVarInt( tempBuffer.readableBytes(), buf );
+            buf.writeBytes( tempBuffer );
+        } finally
+        {
+            tempBuffer.release();
+        }
+    }
 
     public static void writeString(String s, ByteBuf buf)
     {
@@ -34,7 +115,7 @@ public abstract class DefinedPacket
             throw new OverflowPacketException( "Cannot send string longer than " + maxLength + " (got " + s.length() + " characters)" );
         }
 
-        byte[] b = s.getBytes( Charsets.UTF_8 );
+        byte[] b = s.getBytes( StandardCharsets.UTF_8 );
         if ( b.length > maxLength * 3 )
         {
             throw new OverflowPacketException( "Cannot send string longer than " + ( maxLength * 3 ) + " (got " + b.length + " bytes)" );
@@ -42,6 +123,15 @@ public abstract class DefinedPacket
 
         writeVarInt( b.length, buf );
         buf.writeBytes( b );
+    }
+
+    public static <T> T readStringMapKey(ByteBuf buf, Map<String, T> map)
+    {
+        String string = readString( buf );
+        T result = map.get( string );
+        Preconditions.checkArgument( result != null, "Unknown string key %s", string );
+
+        return result;
     }
 
     public static String readString(ByteBuf buf)
@@ -57,8 +147,7 @@ public abstract class DefinedPacket
             throw new OverflowPacketException( "Cannot receive string longer than " + maxLen * 3 + " (got " + len + " bytes)" );
         }
 
-        String s = buf.toString( buf.readerIndex(), len, Charsets.UTF_8 );
-        buf.readerIndex( buf.readerIndex() + len );
+        String s = buf.readString( len, StandardCharsets.UTF_8 );
 
         if ( s.length() > maxLen )
         {
@@ -66,6 +155,73 @@ public abstract class DefinedPacket
         }
 
         return s;
+    }
+
+    public static Either<String, BaseComponent> readEitherBaseComponent(ByteBuf buf, int protocolVersion, boolean string)
+    {
+        return ( string ) ? Either.left( readString( buf ) ) : Either.right( readBaseComponent( buf, protocolVersion ) );
+    }
+
+    public static BaseComponent readBaseComponent(ByteBuf buf, int protocolVersion)
+    {
+        return readBaseComponent( buf, Short.MAX_VALUE, protocolVersion );
+    }
+
+    public static BaseComponent readBaseComponent(ByteBuf buf, int maxStringLength, int protocolVersion)
+    {
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+        {
+            TypedTag nbt = (TypedTag) readTag( buf, protocolVersion );
+            JsonElement json = TagUtil.toJson( nbt );
+
+            return ChatSerializer.forVersion( protocolVersion ).deserialize( json );
+        } else
+        {
+            String string = readString( buf, maxStringLength );
+
+            return ChatSerializer.forVersion( protocolVersion ).deserialize( string );
+        }
+    }
+
+    public static ComponentStyle readComponentStyle(ByteBuf buf, int protocolVersion)
+    {
+        TypedTag nbt = (TypedTag) readTag( buf, protocolVersion );
+        JsonElement json = TagUtil.toJson( nbt );
+
+        return ChatSerializer.forVersion( protocolVersion ).deserializeStyle( json );
+    }
+
+    public static void writeEitherBaseComponent(Either<String, BaseComponent> message, ByteBuf buf, int protocolVersion)
+    {
+        if ( message.isLeft() )
+        {
+            writeString( message.getLeft(), buf );
+        } else
+        {
+            writeBaseComponent( message.getRight(), buf, protocolVersion );
+        }
+    }
+
+    public static void writeBaseComponent(BaseComponent message, ByteBuf buf, int protocolVersion)
+    {
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+        {
+            JsonElement json = ChatSerializer.forVersion( protocolVersion ).toJson( message );
+            TypedTag nbt = TagUtil.fromJson( json );
+            writeTag( nbt, buf, protocolVersion );
+        } else
+        {
+            String string = ChatSerializer.forVersion( protocolVersion ).toString( message );
+
+            writeString( string, buf );
+        }
+    }
+
+    public static void writeComponentStyle(ComponentStyle style, ByteBuf buf, int protocolVersion)
+    {
+        JsonElement json = ChatSerializer.forVersion( protocolVersion ).toJson( style );
+        TypedTag nbt = TagUtil.fromJson( json );
+        writeTag( nbt, buf, protocolVersion );
     }
 
     public static void writeArray(byte[] b, ByteBuf buf)
@@ -154,7 +310,7 @@ public abstract class DefinedPacket
 
             if ( bytes > maxBytes )
             {
-                throw new RuntimeException( "VarInt too big" );
+                throw new OverflowPacketException( "VarInt too big (max " + maxBytes + ")" );
             }
 
             if ( ( in & 0x80 ) != 0x80 )
@@ -185,6 +341,31 @@ public abstract class DefinedPacket
             {
                 break;
             }
+        }
+    }
+
+    public static void setVarInt(int value, ByteBuf output, int pos, int len)
+    {
+        switch ( len )
+        {
+            case 1:
+                output.setByte( pos, value );
+                break;
+            case 2:
+                output.setShort( pos, ( value & 0x7F | 0x80 ) << 8 | ( value >>> 7 & 0x7F ) );
+                break;
+            case 3:
+                output.setMedium( pos, ( value & 0x7F | 0x80 ) << 16 | ( value >>> 7 & 0x7F | 0x80 ) << 8 | ( value >>> 14 & 0x7F ) );
+                break;
+            case 4:
+                output.setInt( pos, ( value & 0x7F | 0x80 ) << 24 | ( value >>> 7 & 0x7F | 0x80 ) << 16 | ( value >>> 14 & 0x7F | 0x80 ) << 8 | ( value >>> 21 & 0x7F ) );
+                break;
+            case 5:
+                output.setInt( pos, ( value & 0x7F | 0x80 ) << 24 | ( value >>> 7 & 0x7F | 0x80 ) << 16 | ( value >>> 14 & 0x7F | 0x80 ) << 8 | ( value >>> 21 & 0x7F | 0x80 ) );
+                output.setByte( pos + 4, value >>> 28 );
+                break;
+            default:
+                throw new IllegalArgumentException( "Invalid varint len: " + len );
         }
     }
 
@@ -293,18 +474,82 @@ public abstract class DefinedPacket
         return null;
     }
 
-    public static Tag readTag(ByteBuf input)
+    public static void writeNumberFormat(NumberFormat format, ByteBuf buf, int protocolVersion)
     {
-        Tag tag = NamedTag.read( new DataInputStream( new ByteBufInputStream( input ) ) );
-        Preconditions.checkArgument( !tag.isError(), "Error reading tag: %s", tag.error() );
-        return tag;
+        writeVarInt( format.getType().ordinal(), buf );
+        switch ( format.getType() )
+        {
+            case BLANK:
+                break;
+            case STYLED:
+                writeComponentStyle( (ComponentStyle) format.getValue(), buf, protocolVersion );
+                break;
+            case FIXED:
+                writeBaseComponent( (BaseComponent) format.getValue(), buf, protocolVersion );
+                break;
+        }
     }
 
-    public static void writeTag(Tag tag, ByteBuf output)
+    public static NumberFormat readNumberFormat(ByteBuf buf, int protocolVersion)
     {
+        int format = readVarInt( buf );
+        switch ( format )
+        {
+            case 0:
+                return new NumberFormat( NumberFormat.Type.BLANK, null );
+            case 1:
+                return new NumberFormat( NumberFormat.Type.STYLED, readComponentStyle( buf, protocolVersion ) );
+            case 2:
+                return new NumberFormat( NumberFormat.Type.FIXED, readBaseComponent( buf, protocolVersion ) );
+            default:
+                throw new IllegalArgumentException( "Unknown number format " + format );
+        }
+    }
+
+    public static Tag readTag(ByteBuf input, int protocolVersion)
+    {
+        return readTag( input, protocolVersion, new NBTLimiter( 1 << 21 ) );
+    }
+
+    public static Tag readTag(ByteBuf input, int protocolVersion, NBTLimiter limiter)
+    {
+        DataInputStream in = new DataInputStream( new ByteBufInputStream( input ) );
         try
         {
-            tag.write( new DataOutputStream( new ByteBufOutputStream( output ) ) );
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                byte type = in.readByte();
+                if ( type == 0 )
+                {
+                    return EndTag.INSTANCE;
+                } else
+                {
+                    return Tag.readById( type, in, limiter );
+                }
+            }
+            NamedTag namedTag = new NamedTag();
+            namedTag.read( in, limiter );
+            return namedTag;
+        } catch ( IOException ex )
+        {
+            throw new RuntimeException( "Exception reading tag", ex );
+        }
+    }
+
+    public static void writeTag(Tag tag, ByteBuf output, int protocolVersion)
+    {
+        DataOutputStream out = new DataOutputStream( new ByteBufOutputStream( output ) );
+        try
+        {
+            if ( tag instanceof TypedTag )
+            {
+                TypedTag typedTag = (TypedTag) tag;
+                out.writeByte( typedTag.getId() );
+                typedTag.write( out );
+            } else
+            {
+                tag.write( out );
+            }
         } catch ( IOException ex )
         {
             throw new RuntimeException( "Exception writing tag", ex );
@@ -343,7 +588,7 @@ public abstract class DefinedPacket
 
     public static BitSet readFixedBitSet(int i, ByteBuf buf)
     {
-        byte[] bits = new byte[ ( i + 8 ) >> 3 ];
+        byte[] bits = new byte[ ( i + 7 ) >> 3 ];
         buf.readBytes( bits );
 
         return BitSet.valueOf( bits );
@@ -355,12 +600,17 @@ public abstract class DefinedPacket
         {
             throw new OverflowPacketException( "BitSet too large (expected " + size + " got " + bits.size() + ")" );
         }
-        buf.writeBytes( Arrays.copyOf( bits.toByteArray(), ( size + 8 ) >> 3 ) );
+        buf.writeBytes( Arrays.copyOf( bits.toByteArray(), ( size + 7 ) >> 3 ) );
     }
 
     public void read(ByteBuf buf)
     {
         throw new UnsupportedOperationException( "Packet must implement read method" );
+    }
+
+    public void read(ByteBuf buf, Protocol protocol, ProtocolConstants.Direction direction, int protocolVersion)
+    {
+        read( buf, direction, protocolVersion );
     }
 
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
@@ -373,9 +623,19 @@ public abstract class DefinedPacket
         throw new UnsupportedOperationException( "Packet must implement write method" );
     }
 
+    public void write(ByteBuf buf, Protocol protocol, ProtocolConstants.Direction direction, int protocolVersion)
+    {
+        write( buf, direction, protocolVersion );
+    }
+
     public void write(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
         write( buf );
+    }
+
+    public Protocol nextProtocol()
+    {
+        return null;
     }
 
     public abstract void handle(AbstractPacketHandler handler) throws Exception;

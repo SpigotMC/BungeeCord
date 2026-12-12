@@ -5,11 +5,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import net.md_5.bungee.nbt.Tag;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
-import net.md_5.bungee.protocol.Location;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import se.llbit.nbt.Tag;
+import net.md_5.bungee.protocol.data.Location;
 
 @Data
 @NoArgsConstructor
@@ -22,22 +22,27 @@ public class Respawn extends DefinedPacket
     private String worldName;
     private long seed;
     private short difficulty;
-    private short gameMode;
-    private short previousGameMode;
+    private int gameMode;
+    private int previousGameMode;
     private String levelType;
     private boolean debug;
     private boolean flat;
-    private boolean copyMeta;
+    private byte copyMeta;
     private Location deathLocation;
+    private int portalCooldown;
+    private int seaLevel;
 
     @Override
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
             {
-                dimension = readTag( buf );
+                dimension = readVarInt( buf );
+            } else if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
+            {
+                dimension = readTag( buf, protocolVersion );
             } else
             {
                 dimension = readString( buf );
@@ -47,7 +52,7 @@ public class Respawn extends DefinedPacket
         {
             dimension = buf.readInt();
         }
-        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 )
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 && protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
         {
             seed = buf.readLong();
         }
@@ -55,13 +60,31 @@ public class Respawn extends DefinedPacket
         {
             difficulty = buf.readUnsignedByte();
         }
-        gameMode = buf.readUnsignedByte();
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+        {
+            gameMode = readVarInt( buf );
+        } else
+        {
+            gameMode = buf.readUnsignedByte();
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            previousGameMode = buf.readUnsignedByte();
-            debug = buf.readBoolean();
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+            {
+                previousGameMode = readVarInt( buf );
+            } else
+            {
+                previousGameMode = buf.readUnsignedByte();
+            }
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                debug = buf.readBoolean();
+            }
             flat = buf.readBoolean();
-            copyMeta = buf.readBoolean();
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                copyMeta = buf.readByte();
+            }
         } else
         {
             levelType = readString( buf );
@@ -73,6 +96,18 @@ public class Respawn extends DefinedPacket
                 deathLocation = new Location( readString( buf ), buf.readLong() );
             }
         }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20 )
+        {
+            portalCooldown = readVarInt( buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_2 )
+        {
+            seaLevel = readVarInt( buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            copyMeta = buf.readByte();
+        }
     }
 
     @Override
@@ -80,9 +115,12 @@ public class Respawn extends DefinedPacket
     {
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_5 )
             {
-                writeTag( (Tag) dimension, buf );
+                writeVarInt( (Integer) dimension, buf );
+            } else if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16_2 && protocolVersion < ProtocolConstants.MINECRAFT_1_19 )
+            {
+                writeTag( (Tag) dimension, buf, protocolVersion );
             } else
             {
                 writeString( (String) dimension, buf );
@@ -92,7 +130,7 @@ public class Respawn extends DefinedPacket
         {
             buf.writeInt( ( (Integer) dimension ) );
         }
-        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 )
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_15 && protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
         {
             buf.writeLong( seed );
         }
@@ -100,13 +138,31 @@ public class Respawn extends DefinedPacket
         {
             buf.writeByte( difficulty );
         }
-        buf.writeByte( gameMode );
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+        {
+            writeVarInt( gameMode, buf );
+        } else
+        {
+            buf.writeByte( gameMode );
+        }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_16 )
         {
-            buf.writeByte( previousGameMode );
-            buf.writeBoolean( debug );
+            if ( protocolVersion >= ProtocolConstants.MINECRAFT_26_3 )
+            {
+                writeVarInt( previousGameMode, buf );
+            } else
+            {
+                buf.writeByte( previousGameMode );
+            }
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_26_4 )
+            {
+                buf.writeBoolean( debug );
+            }
             buf.writeBoolean( flat );
-            buf.writeBoolean( copyMeta );
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_20_2 )
+            {
+                buf.writeByte( copyMeta );
+            }
         } else
         {
             writeString( levelType, buf );
@@ -122,6 +178,18 @@ public class Respawn extends DefinedPacket
             {
                 buf.writeBoolean( false );
             }
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20 )
+        {
+            writeVarInt( portalCooldown, buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_21_2 )
+        {
+            writeVarInt( seaLevel, buf );
+        }
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_2 )
+        {
+            buf.writeByte( copyMeta );
         }
     }
 

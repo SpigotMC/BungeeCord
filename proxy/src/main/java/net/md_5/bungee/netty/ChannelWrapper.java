@@ -7,10 +7,13 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import java.net.SocketAddress;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 import lombok.Getter;
 import lombok.Setter;
-import net.md_5.bungee.compress.PacketCompressor;
+import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.compress.PacketDecompressor;
+import net.md_5.bungee.netty.cipher.CipherEncoder;
+import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.MinecraftDecoder;
 import net.md_5.bungee.protocol.MinecraftEncoder;
 import net.md_5.bungee.protocol.PacketWrapper;
@@ -28,6 +31,13 @@ public class ChannelWrapper
     private volatile boolean closed;
     @Getter
     private volatile boolean closing;
+    /**
+     * Compression threshold which has been announced by the remote, but which
+     * is not in use yet (26.4+).
+     */
+    @Getter
+    @Setter
+    private int pendingCompressionThreshold = -1;
 
     public ChannelWrapper(ChannelHandlerContext ctx)
     {
@@ -35,29 +45,80 @@ public class ChannelWrapper
         this.remoteAddress = ( this.ch.remoteAddress() == null ) ? this.ch.parent().localAddress() : this.ch.remoteAddress();
     }
 
+    public Protocol getDecodeProtocol()
+    {
+        return getMinecraftDecoder().getProtocol();
+    }
+
+    public void setDecodeProtocol(Protocol protocol)
+    {
+        getMinecraftDecoder().setProtocol( protocol );
+    }
+
+    public Protocol getEncodeProtocol()
+    {
+        return getMinecraftEncoder().getProtocol();
+    }
+
+    public void setEncodeProtocol(Protocol protocol)
+    {
+        getMinecraftEncoder().setProtocol( protocol );
+    }
+
     public void setProtocol(Protocol protocol)
     {
-        ch.pipeline().get( MinecraftDecoder.class ).setProtocol( protocol );
-        ch.pipeline().get( MinecraftEncoder.class ).setProtocol( protocol );
+        setDecodeProtocol( protocol );
+        setEncodeProtocol( protocol );
     }
 
     public void setVersion(int protocol)
     {
-        ch.pipeline().get( MinecraftDecoder.class ).setProtocolVersion( protocol );
-        ch.pipeline().get( MinecraftEncoder.class ).setProtocolVersion( protocol );
+        getMinecraftDecoder().setProtocolVersion( protocol );
+        getMinecraftEncoder().setProtocolVersion( protocol );
+    }
+
+    public MinecraftDecoder getMinecraftDecoder()
+    {
+        return ch.pipeline().get( MinecraftDecoder.class );
+    }
+
+    public MinecraftEncoder getMinecraftEncoder()
+    {
+        return ch.pipeline().get( MinecraftEncoder.class );
+    }
+
+    public int getEncodeVersion()
+    {
+        return getMinecraftEncoder().getProtocolVersion();
     }
 
     public void write(Object packet)
     {
         if ( !closed )
         {
+            DefinedPacket defined = null;
             if ( packet instanceof PacketWrapper )
             {
-                ( (PacketWrapper) packet ).setReleased( true );
-                ch.writeAndFlush( ( (PacketWrapper) packet ).buf, ch.voidPromise() );
+                PacketWrapper wrapper = (PacketWrapper) packet;
+                wrapper.setReleased( true );
+                ch.writeAndFlush( wrapper.buf, ch.voidPromise() );
+                defined = wrapper.packet;
             } else
             {
                 ch.writeAndFlush( packet, ch.voidPromise() );
+                if ( packet instanceof DefinedPacket )
+                {
+                    defined = (DefinedPacket) packet;
+                }
+            }
+
+            if ( defined != null )
+            {
+                Protocol nextProtocol = defined.nextProtocol();
+                if ( nextProtocol != null )
+                {
+                    setEncodeProtocol( nextProtocol );
+                }
             }
         }
     }
@@ -76,6 +137,11 @@ public class ChannelWrapper
     {
         if ( !closed )
         {
+            if ( !closing )
+            {
+                ch.config().setAutoRead( false );
+            }
+
             closed = closing = true;
 
             if ( packet != null && ch.isActive() )
@@ -94,6 +160,7 @@ public class ChannelWrapper
         if ( !closing )
         {
             closing = true;
+            ch.config().setAutoRead( false );
 
             // Minecraft client can take some time to switch protocols.
             // Sending the wrong disconnect packet whilst a protocol switch is in progress will crash it.
@@ -124,25 +191,99 @@ public class ChannelWrapper
 
     public void setCompressionThreshold(int compressionThreshold)
     {
-        if ( ch.pipeline().get( PacketCompressor.class ) == null && compressionThreshold != -1 )
+        setOutboundCompressionThreshold( compressionThreshold );
+        setInboundCompression( compressionThreshold >= 0 );
+    }
+
+    /**
+     * Sets the compression threshold for packets we send.
+     *
+     * @param compressionThreshold the threshold, negative to disable
+     */
+    public void setOutboundCompressionThreshold(int compressionThreshold)
+    {
+        LengthPrependerAndCompressor compressor = ch.pipeline().get( LengthPrependerAndCompressor.class );
+        if ( compressionThreshold >= 0 )
         {
-            addBefore( PipelineUtils.PACKET_ENCODER, "compress", new PacketCompressor() );
-        }
-        if ( compressionThreshold != -1 )
-        {
-            ch.pipeline().get( PacketCompressor.class ).setThreshold( compressionThreshold );
+            if ( !compressor.isCompress() )
+            {
+                compressor.setCompress( true );
+            }
+            compressor.setThreshold( compressionThreshold );
         } else
         {
-            ch.pipeline().remove( "compress" );
+            compressor.setCompress( false );
         }
 
-        if ( ch.pipeline().get( PacketDecompressor.class ) == null && compressionThreshold != -1 )
+        // disable use of composite buffers if we use natives
+        updateComposite();
+    }
+
+    /**
+     * Sets whether packets we receive are in the compressed format.
+     *
+     * @param compression whether to expect the compressed format
+     */
+    public void setInboundCompression(boolean compression)
+    {
+        PacketDecompressor decompressor = ch.pipeline().get( PacketDecompressor.class );
+        if ( compression )
         {
-            addBefore( PipelineUtils.PACKET_DECODER, "decompress", new PacketDecompressor() );
-        }
-        if ( compressionThreshold == -1 )
+            if ( decompressor == null )
+            {
+                addBefore( PipelineUtils.PACKET_DECODER, "decompress", new PacketDecompressor() );
+            }
+        } else if ( decompressor != null )
         {
             ch.pipeline().remove( "decompress" );
         }
+    }
+
+    /**
+     * Starts to compress the packets we send with the threshold previously
+     * announced by the remote, if any.
+     */
+    public void applyPendingOutboundCompression()
+    {
+        if ( pendingCompressionThreshold >= 0 )
+        {
+            setOutboundCompressionThreshold( pendingCompressionThreshold );
+        }
+    }
+
+    /*
+     * Should be called on encryption add and on compressor add or remove
+     */
+    public void updateComposite()
+    {
+        CipherEncoder cipherEncoder = ch.pipeline().get( CipherEncoder.class );
+        LengthPrependerAndCompressor prependerAndCompressor = ch.pipeline().get( LengthPrependerAndCompressor.class );
+        boolean compressorCompose = cipherEncoder == null || cipherEncoder.getCipher().allowComposite();
+
+        if ( prependerAndCompressor != null )
+        {
+            ProxyServer.getInstance().getLogger().log( Level.FINE, "set prepender compose to {0} for {1}", new Object[]
+            {
+                compressorCompose, ch
+            } );
+            prependerAndCompressor.setCompose( compressorCompose );
+        }
+    }
+
+    public void scheduleIfNecessary(Runnable task)
+    {
+        if ( ch.eventLoop().inEventLoop() )
+        {
+            task.run();
+            return;
+        }
+
+        ch.eventLoop().submit( task ).addListener( future ->
+        {
+            if ( !future.isSuccess() )
+            {
+                ch.pipeline().fireExceptionCaught( future.cause() );
+            }
+        } );
     }
 }

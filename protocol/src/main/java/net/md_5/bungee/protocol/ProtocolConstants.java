@@ -41,6 +41,23 @@ public class ProtocolConstants
     public static final int MINECRAFT_1_19 = 759;
     public static final int MINECRAFT_1_19_1 = 760;
     public static final int MINECRAFT_1_19_3 = 761;
+    public static final int MINECRAFT_1_19_4 = 762;
+    public static final int MINECRAFT_1_20 = 763;
+    public static final int MINECRAFT_1_20_2 = 764;
+    public static final int MINECRAFT_1_20_3 = 765;
+    public static final int MINECRAFT_1_20_5 = 766;
+    public static final int MINECRAFT_1_21 = 767;
+    public static final int MINECRAFT_1_21_2 = 768;
+    public static final int MINECRAFT_1_21_4 = 769;
+    public static final int MINECRAFT_1_21_5 = 770;
+    public static final int MINECRAFT_1_21_6 = 771;
+    public static final int MINECRAFT_1_21_7 = 772;
+    public static final int MINECRAFT_1_21_9 = 773;
+    public static final int MINECRAFT_1_21_11 = 774;
+    public static final int MINECRAFT_26_1 = 775;
+    public static final int MINECRAFT_26_2 = 776;
+    public static final int MINECRAFT_26_3 = 777;
+    public static final int MINECRAFT_26_4 = 778;
     public static final List<String> SUPPORTED_VERSIONS;
     public static final List<Integer> SUPPORTED_VERSION_IDS;
 
@@ -58,7 +75,10 @@ public class ProtocolConstants
                 "1.16.x",
                 "1.17.x",
                 "1.18.x",
-                "1.19.x"
+                "1.19.x",
+                "1.20.x",
+                "1.21.x",
+                "26.x"
         );
         ImmutableList.Builder<Integer> supportedVersionIds = ImmutableList.<Integer>builder().add(
                 ProtocolConstants.MINECRAFT_1_8,
@@ -94,13 +114,30 @@ public class ProtocolConstants
                 ProtocolConstants.MINECRAFT_1_18_2,
                 ProtocolConstants.MINECRAFT_1_19,
                 ProtocolConstants.MINECRAFT_1_19_1,
-                ProtocolConstants.MINECRAFT_1_19_3
+                ProtocolConstants.MINECRAFT_1_19_3,
+                ProtocolConstants.MINECRAFT_1_19_4,
+                ProtocolConstants.MINECRAFT_1_20,
+                ProtocolConstants.MINECRAFT_1_20_2,
+                ProtocolConstants.MINECRAFT_1_20_3,
+                ProtocolConstants.MINECRAFT_1_20_5,
+                ProtocolConstants.MINECRAFT_1_21,
+                ProtocolConstants.MINECRAFT_1_21_2,
+                ProtocolConstants.MINECRAFT_1_21_4,
+                ProtocolConstants.MINECRAFT_1_21_5,
+                ProtocolConstants.MINECRAFT_1_21_6,
+                ProtocolConstants.MINECRAFT_1_21_7,
+                ProtocolConstants.MINECRAFT_1_21_9,
+                ProtocolConstants.MINECRAFT_1_21_11,
+                ProtocolConstants.MINECRAFT_26_1,
+                ProtocolConstants.MINECRAFT_26_2,
+                ProtocolConstants.MINECRAFT_26_3,
+                ProtocolConstants.MINECRAFT_26_4
         );
 
         if ( SNAPSHOT_SUPPORT )
         {
-            // supportedVersions.add( "1.19.x" );
-            // supportedVersionIds.add( ProtocolConstants.MINECRAFT_1_19 );
+            // supportedVersions.add( "26.2.x" );
+            // supportedVersionIds.add( ProtocolConstants.MINECRAFT_26_4 );
         }
 
         SUPPORTED_VERSIONS = supportedVersions.build();

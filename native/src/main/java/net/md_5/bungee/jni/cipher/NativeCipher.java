@@ -37,9 +37,6 @@ public class NativeCipher implements BungeeCipher
     @Override
     public void cipher(ByteBuf in, ByteBuf out) throws GeneralSecurityException
     {
-        // Smoke tests
-        in.memoryAddress();
-        out.memoryAddress();
         Preconditions.checkState( ctx != 0, "Invalid pointer to AES key!" );
 
         // Store how many bytes we can cipher
@@ -65,10 +62,14 @@ public class NativeCipher implements BungeeCipher
     @Override
     public ByteBuf cipher(ChannelHandlerContext ctx, ByteBuf in) throws GeneralSecurityException
     {
-        int readableBytes = in.readableBytes();
-        ByteBuf heapOut = ctx.alloc().directBuffer( readableBytes ); // CFB8
-        cipher( in, heapOut );
+        cipher( in, in );
 
-        return heapOut;
+        return in.retain();
+    }
+
+    @Override
+    public boolean allowComposite()
+    {
+        return false;
     }
 }
