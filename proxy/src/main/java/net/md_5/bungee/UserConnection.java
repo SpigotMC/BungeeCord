@@ -3,12 +3,14 @@ package net.md_5.bungee;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableMap;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelOption;
 import io.netty.util.internal.PlatformDependent;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
@@ -840,7 +842,27 @@ public final class UserConnection implements ProxiedPlayer
         // best effort when called off the event loop: reads the latest published snapshot
         Preconditions.checkState( !resourcePackHandler.hasPackAppliedByHash( info.getHash() ), "Resource pack already applied" );
         // the handler is confined to the event loop
-        ch.scheduleIfNecessary( () -> resourcePackHandler.queueResourcePack( info ) );
+        ch.scheduleIfNecessary( () -> resourcePackHandler.queueResourcePack( info, null ) );
+    }
+
+    public CompletableFuture<Void> queueConfiguredResourcePack() // the bungee configured resource pack
+    {
+        String url = bungee.getConfig().getResourcePack();
+        if ( url == null || url.isEmpty() )
+        {
+            return CompletableFuture.completedFuture( null );
+        }
+        String hashString = bungee.getConfig().getResourcePackHash();
+        // validated when loading the config
+        byte[] hash = ( hashString == null || hashString.isEmpty() ) ? null : ByteBufUtil.decodeHexDump( hashString );
+        if ( resourcePackHandler.hasPackAppliedByHash( hash ) )
+        {
+            return CompletableFuture.completedFuture( null );
+        }
+        // stable id, same as vanilla does for the server.properties pack
+        UUID id = UUID.nameUUIDFromBytes( url.getBytes( StandardCharsets.UTF_8 ) );
+        ResourcePackInfo info = new ResourcePackInfo( id, url, bungee.getConfig().getResourcePackPromptMessage(), bungee.getConfig().isResourcePackForced(), hash );
+        return resourcePackHandler.queueResourcePack( info, null );
     }
 
     @Override
@@ -872,7 +894,7 @@ public final class UserConnection implements ProxiedPlayer
         {
             if ( this.resourcePackHandler.removeResourcePack( id ) )
             {
-                unsafe().sendPacket( new ResourcePackRemove( id ) );
+                unsafe().sendPacketQueued( new ResourcePackRemove( id ) );
             }
         } );
     }
@@ -895,7 +917,7 @@ public final class UserConnection implements ProxiedPlayer
         ch.scheduleIfNecessary( () ->
         {
             this.resourcePackHandler.clearAppliedPacks();
-            unsafe().sendPacket( new ResourcePackRemove() );
+            unsafe().sendPacketQueued( new ResourcePackRemove() );
         } );
     }
 

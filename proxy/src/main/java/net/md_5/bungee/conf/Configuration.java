@@ -5,9 +5,11 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import lombok.Getter;
 import net.md_5.bungee.api.ChatColor;
@@ -29,6 +31,7 @@ import net.md_5.bungee.util.CaseInsensitiveSet;
 public class Configuration implements ProxyConfig
 {
 
+    private static final Pattern SHA1_HEX = Pattern.compile( "^[0-9a-f]{40}$" );
     /**
      * Time before users are disconnected due to no network activity.
      */
@@ -112,7 +115,13 @@ public class Configuration implements ProxyConfig
         compressionThreshold = adapter.getInt( "network_compression_threshold", compressionThreshold );
         preventProxyConnections = adapter.getBoolean( "prevent_proxy_connections", preventProxyConnections );
         resourcePack = adapter.getString( "resource_pack", resourcePack );
-        resourcePackHash = adapter.getString( "resource_pack_sha1", resourcePackHash );
+        String rpHash = adapter.getString( "resource_pack_sha1", resourcePackHash );
+        resourcePackHash = ( rpHash == null ) ? "" : rpHash.trim().toLowerCase( Locale.ROOT );
+        if ( !resourcePackHash.isEmpty() && !SHA1_HEX.matcher( resourcePackHash ).matches() )
+        {
+            ProxyServer.getInstance().getLogger().log( Level.WARNING, "resource_pack_sha1 is not a valid SHA-1 hex string, ignoring it: {0}", resourcePackHash );
+            resourcePackHash = "";
+        }
         resourcePackForced = adapter.getBoolean( "resource_pack_forced", resourcePackForced );
         forgeSupport = adapter.getBoolean( "forge_support", forgeSupport );
         rejectTransfers = adapter.getBoolean( "reject_transfers", rejectTransfers );
@@ -125,6 +134,10 @@ public class Configuration implements ProxyConfig
         if ( rpPromptMessage != null && !rpPromptMessage.isEmpty() )
         {
             resourcePackPromptMessage = TextComponent.fromLegacy( ChatColor.translateAlternateColorCodes( '&', rpPromptMessage ) );
+        } else
+        {
+            // do not keep a removed message across reloads
+            resourcePackPromptMessage = null;
         }
 
         Preconditions.checkArgument( listeners != null && !listeners.isEmpty(), "No listeners defined." );

@@ -755,37 +755,11 @@ public class DownstreamBridge extends PacketHandler
             throw CancelSendSignal.INSTANCE;
         } else
         {
-            con.getResourcePackHandler().queueResourcePack( packInfo );
+            con.getResourcePackHandler().queueResourcePack( packInfo, server );
             // always throw at this point, our own queue will handle sending the request
             throw CancelSendSignal.INSTANCE;
         }
     }
-
-    /* TODO
-    @Override
-    public void handle(ViewDistance viewDistance)
-    {
-        // Packet hierarchy shows that the server sends ViewDistance after the join message
-        // that is the perfect time to send bungee's resource pack if the client doesn't have it already.
-
-        // Firstly check if we have a specified resource pack in the config
-        if ( bungee.getConfig().getResourcePack().isEmpty() )
-        {
-            // We don't have a resource pack set, return.
-            return;
-        }
-
-        // Then check if the client already has a resource pack.
-        if ( con.getResourcePackHash() != null || con.getRequestedResourcePackHash() != null )
-        {
-            // We probably don't want to override a resource pack se(n)t by someone else.
-            return;
-        }
-
-        // Try to send our resource pack
-        con.sendResourcePack( bungee.getConfig().getResourcePack(), bungee.getConfig().getResourcePackHash(), bungee.getConfig().isResourcePackForced(), bungee.getConfig().getResourcePackPromptMessage() );
-    }
-     */
 
     @Override
     public void handle(TabCompleteResponse tabCompleteResponse) throws Exception
@@ -1038,12 +1012,35 @@ public class DownstreamBridge extends PacketHandler
 
     private void callConfigEvent(Runnable runnable)
     {
-        PlayerConfigurationEvent event = new PlayerConfigurationEvent(
-                con,
-                server.isFirstLogin() ? PlayerConfigurationEvent.Reason.LOGIN : PlayerConfigurationEvent.Reason.RECONFIGURE,
-                eventLoopCallback( (result, error) -> runnable.run() )
-        );
+        boolean firstLogin = server.isFirstLogin();
         server.setFirstLogin( false );
-        bungee.getPluginManager().callEvent( event );
+
+        Runnable callEvent = () ->
+        {
+            PlayerConfigurationEvent event = new PlayerConfigurationEvent(
+                    con,
+                    firstLogin ? PlayerConfigurationEvent.Reason.LOGIN : PlayerConfigurationEvent.Reason.RECONFIGURE,
+                    eventLoopCallback( (result, error) -> runnable.run() )
+            );
+            bungee.getPluginManager().callEvent( event );
+        };
+
+        if ( !firstLogin )
+        {
+            callEvent.run();
+            return;
+        }
+
+        // Send the proxy's resource pack while the client is configuring for the first time, and hold the
+        // configuration until the client answered it (like vanilla does), so the player enters the world
+        // with the pack loaded, or gets kicked during configuration if they decline a forced pack.
+        con.queueConfiguredResourcePack().thenRun( () ->
+        {
+            // completed on the event loop
+            if ( con.isConnected() && !server.isObsolete() )
+            {
+                callEvent.run();
+            }
+        } );
     }
 }

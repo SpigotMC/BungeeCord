@@ -108,6 +108,13 @@ public class UpstreamBridge extends PacketHandler
             // packets which switch the protocol phase are exempt, they are what advances the server connection to the new phase
             if ( packet.protocol != serverEncode && ( packet.packet == null || packet.packet.nextProtocol() == null ) )
             {
+                if ( packet.packet instanceof ResourcePackResponse resourcePackResponse )
+                {
+                    // The client may answer a resource pack offer (e.g. a finished download) right before it switches
+                    // to the configuration phase. It must not reach the server, but our state has to see it,
+                    // otherwise the offer stays outstanding forever and blocks the queue.
+                    con.getResourcePackHandler().onResourcePackResponse( resourcePackResponse );
+                }
                 return false;
             }
         }

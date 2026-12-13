@@ -1,18 +1,18 @@
 package net.md_5.bungee.connection.pack;
 
-import io.netty.buffer.ByteBufUtil;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.BungeeCord;
+import net.md_5.bungee.ServerConnection;
 import net.md_5.bungee.UserConnection;
 import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.chat.TranslatableComponent;
 import net.md_5.bungee.api.event.PlayerResourcePackStatusEvent;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.packet.ResourcePackRequest;
 import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 
 // EVERYTHING must be called on channel's event loop
@@ -24,7 +24,7 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     private final UserConnection con;
     private final BungeeCord bungee;
     private ResourcePackInfo pending, applied;
-    private final Queue<ResourcePackInfo> packQueue = new ArrayDeque<>();
+    private final Queue<QueuedPack> packQueue = new ArrayDeque<>();
 
     private void publishState()
     {
@@ -34,42 +34,43 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     }
 
     @Override
-    public void queueResourcePack(ResourcePackInfo info)
+    public CompletableFuture<Void> queueResourcePack(ResourcePackInfo info, ServerConnection source)
     {
-        this.packQueue.add( info );
+        QueuedPack queued = new QueuedPack( info, source );
+        this.packQueue.add( queued );
         if ( this.packQueue.size() == 1 )
         {
             this.tickQueue();
         }
+        return queued.getDone();
     }
 
     private void tickQueue()
     {
-        ResourcePackInfo queued;
+        QueuedPack queued;
         while ( ( queued = this.packQueue.peek() ) != null )
         {
+            ResourcePackInfo info = queued.getInfo();
             boolean declinedBefore = previousResourceResponse != null && !previousResourceResponse;
             // <= 1.17 clients have no notion of a forced pack, so it is always sent to them
-            boolean mustSend = queued.isShouldForce() && con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_17;
+            boolean mustSend = info.isShouldForce() && con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_17;
             if ( !declinedBefore || mustSend )
             {
-                con.unsafe().sendPacket( new ResourcePackRequest(
-                    queued.getId(),
-                    queued.getUrl(),
-                    queued.getHash() == null ? "" : ByteBufUtil.hexDump( queued.getHash() ),
-                    queued.isShouldForce(), queued.getPrompt() ) );
+                sendRequest( con, queued );
                 return;
             }
 
             // the client has declined once a resource pack, answer this one as declined right away
             this.packQueue.poll();
             ResourcePackResponse declined = new ResourcePackResponse(
-                queued.getId(),
-                queued.getHash() == null ? "" : new String( queued.getHash() ),
+                info.getId(),
+                info.getHash() == null ? "" : new String( info.getHash() ),
                 ResourcePackResponse.Result.DECLINED );
-            if ( this.handleResponse( declined, queued ) )
+            boolean disconnected = this.handleResponse( declined, info );
+            markDone( con, queued );
+            if ( disconnected )
             {
-                // disconnected, nothing left to do
+                // nothing left to do
                 return;
             }
         }
@@ -90,12 +91,36 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     }
 
     @Override
+    public void dropUnsentServerPacks(ServerConnection current)
+    {
+        this.packQueue.removeIf( queued ->
+        {
+            if ( queued.isUnsentFromOtherServer( current ) )
+            {
+                markDone( con, queued );
+                return true;
+            }
+            return false;
+        } );
+        QueuedPack head = this.packQueue.peek();
+        if ( head != null && !head.isSent() )
+        {
+            this.tickQueue();
+        }
+    }
+
+    @Override
     public boolean onResourcePackResponse(ResourcePackResponse response)
     {
         boolean peek = response.getResult().isIntermediate();
-        ResourcePackInfo queued = peek ? this.packQueue.peek() : this.packQueue.poll();
+        QueuedPack queued = peek ? this.packQueue.peek() : this.packQueue.poll();
 
-        if ( this.handleResponse( response, queued ) )
+        boolean disconnected = this.handleResponse( response, queued == null ? null : queued.getInfo() );
+        if ( queued != null && !peek )
+        {
+            markDone( con, queued );
+        }
+        if ( disconnected )
         {
             return true;
         }
@@ -105,7 +130,7 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
             this.tickQueue();
         }
 
-        return queued != null && queued.getOriginalOrigin() == ResourcePackInfo.Origin.PROXY_PLUGIN;
+        return isResponseHandled( con, queued );
     }
 
     // returns whether the player has been disconnected

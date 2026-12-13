@@ -4,7 +4,6 @@ import com.google.common.base.Joiner;
 import com.google.common.base.Preconditions;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
-import io.netty.buffer.ByteBufUtil;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -12,19 +11,15 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
-import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.ProxyServer;
-import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.event.ServerConnectedEvent;
 import net.md_5.bungee.api.event.ServerKickEvent;
-import net.md_5.bungee.api.event.ServerResourcePackRemoveEvent;
-import net.md_5.bungee.api.event.ServerResourcePackSendEvent;
 import net.md_5.bungee.api.event.ServerSwitchEvent;
 import net.md_5.bungee.api.score.Objective;
 import net.md_5.bungee.api.score.Score;
@@ -59,9 +54,6 @@ import net.md_5.bungee.protocol.packet.LoginRequest;
 import net.md_5.bungee.protocol.packet.LoginSuccess;
 import net.md_5.bungee.protocol.packet.OptionsApplied;
 import net.md_5.bungee.protocol.packet.PluginMessage;
-import net.md_5.bungee.protocol.packet.ResourcePackRemove;
-import net.md_5.bungee.protocol.packet.ResourcePackRequest;
-import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 import net.md_5.bungee.protocol.packet.Respawn;
 import net.md_5.bungee.protocol.packet.ScoreboardObjective;
 import net.md_5.bungee.protocol.packet.ScoreboardScore;
@@ -78,7 +70,6 @@ import net.md_5.bungee.util.QuietException;
 public class ServerConnector extends PacketHandler
 {
 
-    private static final Pattern PLAUSIBLE_SHA1_HASH = Pattern.compile( "^[a-z0-9]{40}$" );
     private final ProxyServer bungee;
     private ChannelWrapper ch;
     private final UserConnection user;
@@ -352,6 +343,13 @@ public class ServerConnector extends PacketHandler
                 DefinedPacket.writeString( bungee.getName() + " (" + bungee.getVersion() + ")", brand );
                 user.unsafe().sendPacket( new PluginMessage( user.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_13 ? "minecraft:brand" : "MC|Brand", DefinedPacket.toArray( brand ), handshakeHandler != null && handshakeHandler.isServerForge() ) );
                 brand.release();
+
+                if ( user.getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_20_2 )
+                {
+                    // No configuration phase (1.20.2+ get it there, see DownstreamBridge),
+                    // the client is in game now, so it can take the proxy's resource pack
+                    user.queueConfiguredResourcePack();
+                }
             }
 
             user.setDimension( login.getDimension() );
@@ -473,6 +471,8 @@ public class ServerConnector extends PacketHandler
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
         user.setServer( server );
+        // the previous server is gone, so are the resource packs it queued, and we did not send yet
+        user.getResourcePackHandler().dropUnsentServerPacks( server );
         ch.getHandle().pipeline().get( HandlerBoss.class ).setHandler( new DownstreamBridge( bungee, user, server ) );
 
         bungee.getPluginManager().callEvent( new ServerSwitchEvent( user, from ) );
@@ -573,74 +573,6 @@ public class ServerConnector extends PacketHandler
     public void handle(LoginPayloadRequest loginPayloadRequest)
     {
         ch.write( new LoginPayloadResponse( loginPayloadRequest.getId(), null ) );
-    }
-
-    @Override
-    public void handle(ResourcePackRequest request)
-    {
-        byte[] hash = null;
-        if ( request.getHash() != null && !request.getHash().isEmpty() && PLAUSIBLE_SHA1_HASH.matcher( request.getHash() ).matches() )
-        {
-            hash = ByteBufUtil.decodeHexDump( request.getHash() );
-        }
-        ResourcePackInfo packInfo = new ResourcePackInfo( request.getId(), request.getUrl(),
-            request.getPromptMessage(), request.isForced(), hash, ResourcePackInfo.Origin.DOWNSTREAM_SERVER, ResourcePackInfo.Origin.DOWNSTREAM_SERVER );
-
-        ServerResourcePackSendEvent event = bungee.getPluginManager().callEvent( new ServerResourcePackSendEvent( packInfo, user, target ) );
-        if ( event.isCancelled() )
-        {
-            // write declined
-            ch.write( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.DECLINED ) );
-            throw CancelSendSignal.INSTANCE;
-        }
-
-        boolean packModded = false;
-        if ( !packInfo.equals( event.getPackInfo() ) )
-        {
-            packInfo = new ResourcePackInfo( event.getPackInfo().getId(), event.getPackInfo().getUrl(),
-                event.getPackInfo().getPrompt(), event.getPackInfo().isShouldForce(),
-                event.getPackInfo().getHash(), ResourcePackInfo.Origin.PROXY_PLUGIN, ResourcePackInfo.Origin.DOWNSTREAM_SERVER );
-            packModded = true;
-        }
-
-        if ( user.getResourcePackHandler().hasPackAppliedByHash( packInfo.getHash() ) )
-        {
-            // do not apply a pack that has already been applied
-            ch.write( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.ACCEPTED ) );
-            if ( ch.getEncodeVersion() >= ProtocolConstants.MINECRAFT_1_20_3 )
-            {
-                ch.write( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.DOWNLOADED ) );
-            }
-            ch.write( new ResourcePackResponse( request.getId(), request.getHash(), ResourcePackResponse.Result.SUCCESSFUL ) );
-            if ( packModded )
-            {
-                bungee.getLogger().warning( "A plugin has tried to modify a resource pack provided by the backend server with a resource pack already applied, the applying is skipped." );
-            }
-            throw CancelSendSignal.INSTANCE;
-        } else
-        {
-            user.getResourcePackHandler().queueResourcePack( packInfo );
-            // always throw at this point, our own queue will handle sending the request
-            throw CancelSendSignal.INSTANCE;
-        }
-    }
-
-    @Override
-    public void handle(ResourcePackRemove remove)
-    {
-        ServerResourcePackRemoveEvent event = bungee.getPluginManager().callEvent( new ServerResourcePackRemoveEvent( user, target, remove.getId() ) );
-        if ( event.isCancelled() )
-        {
-            throw CancelSendSignal.INSTANCE;
-        }
-
-        if ( remove.getId() != null )
-        {
-            user.getResourcePackHandler().removeResourcePack( remove.getId() );
-        } else
-        {
-            user.getResourcePackHandler().clearAppliedPacks();
-        }
     }
 
     @Override
