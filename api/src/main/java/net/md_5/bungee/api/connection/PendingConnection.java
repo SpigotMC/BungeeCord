@@ -129,7 +129,7 @@ public interface PendingConnection extends Connection
     /**
      * Returns an immutable copy of the profile properties this connection has. The result of
      * the return value may be different depending if the properties are accessed before or after
-     * {@link net.md_5.bungee.api.event.PlayerProfileCompleteEvent} has been called.
+     * {@link net.md_5.bungee.api.event.LoginEvent} has been called.
      *
      * @return profile properties
      */

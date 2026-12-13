@@ -1,7 +1,6 @@
 package net.md_5.bungee.connection;
 
 import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import io.netty.buffer.Unpooled;
 import java.math.BigInteger;
@@ -12,17 +11,19 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import javax.crypto.SecretKey;
 import lombok.AllArgsConstructor;
@@ -155,7 +156,6 @@ public class InitialHandler extends PacketHandler implements PendingConnection
     private UUID rewriteId;
     @Getter
     private LoginResult loginProfile;
-    private final Map<String, ProfileProperty> apiProperties = new ConcurrentHashMap<>(); // should be kept in sync whenever login result updates
     @Getter
     private boolean legacy;
     @Getter
@@ -585,7 +585,7 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                     LoginResult obj = LoginResult.GSON.fromJson( result, LoginResult.class );
                     if ( obj != null && obj.getId() != null )
                     {
-                        setLoginProfile( obj );
+                        loginProfile = obj;
                         name = obj.getName();
                         uniqueId = Util.getUUID( obj.getId() );
                         if ( pendingSessionKeys != null )
@@ -697,6 +697,32 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                     return;
                 }
 
+                // update profile properties
+                Collection<ProfileProperty> apiProperties = result.getProfileProperties();
+                if ( !apiProperties.isEmpty() )
+                {
+                    Property[] protocolProperties = new Property[ apiProperties.size() ];
+                    int idx = 0;
+                    for ( ProfileProperty api : apiProperties )
+                    {
+                        // silently skip nulls
+                        // todo: should this be a silent skip?
+                        if ( api.getName() == null || api.getValue() == null )
+                        {
+                            continue;
+                        }
+                        protocolProperties[ idx ] = new Property( api.getName(), api.getValue(), api.getSignature() );
+                        idx++;
+                    }
+                    if ( loginProfile != null )
+                    {
+                        loginProfile.setProperties( protocolProperties );
+                    } else
+                    {
+                        loginProfile = new LoginResult( getUUID(), getName(), protocolProperties );
+                    }
+                }
+
                 userCon = new UserConnection( bungee, ch, getName(), InitialHandler.this );
                 userCon.setCompressionThreshold( BungeeCord.getInstance().config.getCompressionThreshold() );
 
@@ -709,8 +735,20 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             }
         };
 
-        // fire login event
-        bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
+        if ( this.checkProfile() )
+        {
+            // fire login event
+            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
+        } else
+        {
+            // fire login event
+            List<ProfileProperty> properties = new ArrayList<>();
+            for ( Property protocol : this.loginProfile.getProperties() )
+            {
+                properties.add( new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) );
+            }
+            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, properties, eventLoopCallback( complete ) ) );
+        }
     }
 
     private void finish2()
@@ -962,35 +1000,59 @@ public class InitialHandler extends PacketHandler implements PendingConnection
     @Override
     public Collection<ProfileProperty> getProfileProperties()
     {
-        return this.apiProperties.isEmpty() ? Collections.emptyList() : ImmutableList.copyOf( this.apiProperties.values() );
+        if ( checkProfile() )
+        {
+            return Collections.emptyList();
+        }
+        return Arrays.stream( this.loginProfile.getProperties() )
+            .map( protocol -> new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) )
+            .toList();
+    }
+
+    private boolean checkProfile()
+    {
+        return this.loginProfile == null || this.loginProfile.getProperties() == null || this.loginProfile.getProperties().length == 0;
+    }
+
+    private boolean equals(Property protocol, ProfileProperty api)
+    {
+        return new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ).equals( api );
     }
 
     @Override
     public boolean hasProfileProperty(ProfileProperty property)
     {
         Preconditions.checkArgument( property != null, "property" );
-        return this.apiProperties.containsValue( property );
+        if ( checkProfile() )
+        {
+            return false;
+        }
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( this.equals( protocol, property ) )
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
     public boolean hasProfileProperty(String propertyName)
     {
         Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
-        return this.apiProperties.containsKey( propertyName );
-    }
-
-    public void setLoginProfile(LoginResult loginProfile)
-    {
-        this.loginProfile = loginProfile;
-        // update API properties
-        this.apiProperties.clear();
-        if ( loginProfile != null && loginProfile.getProperties() != null )
+        if ( this.checkProfile() )
         {
-            for ( Property property : loginProfile.getProperties() )
+            return false;
+        }
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( protocol.getName().equals( propertyName ) )
             {
-                this.apiProperties.put( property.getName(), new ProfileProperty( property.getName(), property.getValue(), property.getSignature() ) );
+                return true;
             }
         }
+        return false;
     }
 
     // this method is used for event execution

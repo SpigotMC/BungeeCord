@@ -1,5 +1,7 @@
 package net.md_5.bungee.api.event;
 
+import java.util.Collection;
+import java.util.Collections;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -7,6 +9,7 @@ import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.connection.PendingConnection;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 import net.md_5.bungee.api.plugin.Cancellable;
 
 /**
@@ -30,11 +33,22 @@ public class LoginEvent extends AsyncEvent<LoginEvent> implements Cancellable
      * Connection attempting to login.
      */
     private final PendingConnection connection;
+    /**
+     * The profile properties of this connection. Will return the common {@link Collections#emptyList() empty list} if
+     * there are none.
+     */
+    private Collection<ProfileProperty> profileProperties;
 
     public LoginEvent(PendingConnection connection, Callback<LoginEvent> done)
     {
+        this( connection, Collections.emptyList(), done );
+    }
+
+    public LoginEvent(PendingConnection connection, Collection<ProfileProperty> profileProperties, Callback<LoginEvent> done)
+    {
         super( done );
         this.connection = connection;
+        this.profileProperties = profileProperties;
     }
 
     /**
