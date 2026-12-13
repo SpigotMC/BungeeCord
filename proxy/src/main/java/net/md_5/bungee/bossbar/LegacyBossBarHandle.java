@@ -20,7 +20,7 @@ final class LegacyBossBarHandle extends BossBarHandle
     void tryRemove()
     {
         // only remove in game otherwise it is already removed
-        if ( lastSendMeta != null && lastSendMeta.isVisible() )
+        if ( lastSendMeta != null && lastSendMeta.visible() )
         {
             player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
         }

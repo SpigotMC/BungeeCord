@@ -113,10 +113,10 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
         return new BossBar(
             bungeeBossBar.getUuid(),
             BossBar.Action.ADD,
-            meta.getTitle(),
-            meta.getProgress(),
-            meta.getColor().ordinal(),
-            meta.getStyle().ordinal(),
+            meta.title(),
+            meta.progress(),
+            meta.color().ordinal(),
+            meta.style().ordinal(),
             meta.serializeFlags()
         );
     }
@@ -124,22 +124,22 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
     private BossBar updateProgressPacket(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_HEALTH );
-        packet.setHealth( meta.getProgress() );
+        packet.setHealth( meta.progress() );
         return packet;
     }
 
     private BossBar updateTitlePacket(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_TITLE );
-        packet.setTitle( meta.getTitle() );
+        packet.setTitle( meta.title() );
         return packet;
     }
 
     private BossBar updateColorAndDivision(BossBarMeta meta)
     {
         BossBar packet = new BossBar( bungeeBossBar.getUuid(), BossBar.Action.UPDATE_STYLE );
-        packet.setColor( meta.getColor().ordinal() );
-        packet.setDivision( meta.getStyle().ordinal() );
+        packet.setColor( meta.color().ordinal() );
+        packet.setDivision( meta.style().ordinal() );
         return packet;
     }
 
@@ -163,7 +163,7 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
         BossBarMeta current = bungeeBossBar.getMeta();
 
         // shall respect isVisible
-        if ( !current.isVisible() )
+        if ( !current.visible() )
         {
             player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
             lastSendMeta = null;
@@ -177,22 +177,22 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
             return;
         }
 
-        if ( !lastSendMeta.getImmutableFlags().equals( current.getImmutableFlags() ) )
+        if ( !lastSendMeta.flags().equals( current.flags() ) )
         {
             player.unsafe().sendPacket( updateFlagsPacket( current ) );
         }
 
-        if ( !lastSendMeta.getTitle().equals( current.getTitle() ) )
+        if ( !lastSendMeta.title().equals( current.title() ) )
         {
             player.unsafe().sendPacket( updateTitlePacket( current ) );
         }
 
-        if ( lastSendMeta.getProgress() != current.getProgress() )
+        if ( lastSendMeta.progress() != current.progress() )
         {
             player.unsafe().sendPacket( updateProgressPacket( current ) );
         }
 
-        if ( lastSendMeta.getColor() != current.getColor() || lastSendMeta.getStyle() != current.getStyle() )
+        if ( lastSendMeta.color() != current.color() || lastSendMeta.style() != current.style() )
         {
             player.unsafe().sendPacket( updateColorAndDivision( current ) );
         }

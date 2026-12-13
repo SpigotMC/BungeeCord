@@ -26,7 +26,7 @@ final class ModernBossBarHandle extends BossBarHandle
         // only remove in game otherwise it is already removed
         if ( player.getCh().getEncodeProtocol() == Protocol.GAME )
         {
-            if ( lastSendMeta != null && lastSendMeta.isVisible() )
+            if ( lastSendMeta != null && lastSendMeta.visible() )
             {
                 player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
             }
