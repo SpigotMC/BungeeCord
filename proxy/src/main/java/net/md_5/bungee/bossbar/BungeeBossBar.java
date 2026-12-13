@@ -118,7 +118,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     {
         // remove one by one, so players added concurrently are either removed
         // properly or kept, never silently dropped
-        for ( UserConnection player : new ArrayList<>(this.players.keySet() ) )
+        for ( UserConnection player : new ArrayList<>( this.players.keySet() ) )
         {
             removePlayer( player );
         }
