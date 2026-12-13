@@ -2,8 +2,6 @@ package net.md_5.bungee.connection.pack;
 
 import io.netty.buffer.ByteBufUtil;
 import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
@@ -17,6 +15,7 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.ResourcePackRequest;
 import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 
+// EVERYTHING must be called on channel's event loop
 @RequiredArgsConstructor
 public sealed class LegacyResourcePackHandler extends ResourcePackHandler permits Legacy117ResourcePackHandler
 {
@@ -27,24 +26,11 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     private ResourcePackInfo pending, applied;
     private final Queue<ResourcePackInfo> packQueue = new ArrayDeque<>();
 
-    @Override
-    public Collection<ResourcePackInfo> getAppliedResourcePacks()
+    private void publishState()
     {
-        if ( this.applied == null )
-        {
-            return List.of();
-        }
-        return List.of( this.applied );
-    }
-
-    @Override
-    public Collection<ResourcePackInfo> getPendingResourcePacks()
-    {
-        if ( this.pending == null )
-        {
-            return List.of();
-        }
-        return List.of( this.pending );
+        this.publishState(
+            this.applied == null ? List.of() : List.of( this.applied ),
+            this.pending == null ? List.of() : List.of( this.pending ) );
     }
 
     @Override
@@ -59,36 +45,33 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
 
     private void tickQueue()
     {
-        ResourcePackInfo queued = this.packQueue.peek();
-        if ( queued != null )
+        ResourcePackInfo queued;
+        while ( ( queued = this.packQueue.peek() ) != null )
         {
-            if ( previousResourceResponse != null && !previousResourceResponse )
+            boolean declinedBefore = previousResourceResponse != null && !previousResourceResponse;
+            // <= 1.17 clients have no notion of a forced pack, so it is always sent to them
+            boolean mustSend = queued.isShouldForce() && con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_17;
+            if ( !declinedBefore || mustSend )
             {
-                // the client has declined once a resource pack, flush everything right away
-                while ( !this.packQueue.isEmpty() )
-                {
-                    queued = this.packQueue.peek();
-                    if ( queued.isShouldForce() && con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_17 )
-                    {
-                        break;
-                    }
-                    this.onResourcePackResponse( new ResourcePackResponse(
-                        queued.getId(),
-                        queued.getHash() == null ? "" : new String( queued.getHash() ),
-                        ResourcePackResponse.Result.DECLINED ) );
-                    queued = null;
-                }
-                if ( queued == null )
-                {
-                    // the queue is flushed, exit
-                    return;
-                }
+                con.unsafe().sendPacket( new ResourcePackRequest(
+                    queued.getId(),
+                    queued.getUrl(),
+                    queued.getHash() == null ? "" : ByteBufUtil.hexDump( queued.getHash() ),
+                    queued.isShouldForce(), queued.getPrompt() ) );
+                return;
             }
-            con.unsafe().sendPacket( new ResourcePackRequest(
+
+            // the client has declined once a resource pack, answer this one as declined right away
+            this.packQueue.poll();
+            ResourcePackResponse declined = new ResourcePackResponse(
                 queued.getId(),
-                queued.getUrl(),
-                queued.getHash() == null ? "" : ByteBufUtil.hexDump( queued.getHash() ),
-                queued.isShouldForce(), queued.getPrompt() ) );
+                queued.getHash() == null ? "" : new String( queued.getHash() ),
+                ResourcePackResponse.Result.DECLINED );
+            if ( this.handleResponse( declined, queued ) )
+            {
+                // disconnected, nothing left to do
+                return;
+            }
         }
     }
 
@@ -103,16 +86,7 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     {
         // only valid for 1.20.2
         this.applied = null;
-    }
-
-    @Override
-    public boolean hasPackAppliedByHash(byte[] hash)
-    {
-        if ( hash == null )
-        {
-            return false;
-        }
-        return this.applied != null && Arrays.equals( hash, this.applied.getHash() );
+        this.publishState();
     }
 
     @Override
@@ -120,6 +94,23 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
     {
         boolean peek = response.getResult().isIntermediate();
         ResourcePackInfo queued = peek ? this.packQueue.peek() : this.packQueue.poll();
+
+        if ( this.handleResponse( response, queued ) )
+        {
+            return true;
+        }
+
+        if ( !peek )
+        {
+            this.tickQueue();
+        }
+
+        return queued != null && queued.getOriginalOrigin() == ResourcePackInfo.Origin.PROXY_PLUGIN;
+    }
+
+    // returns whether the player has been disconnected
+    private boolean handleResponse(ResourcePackResponse response, ResourcePackInfo queued)
+    {
         PlayerResourcePackStatusEvent.Status eventStatus = PlayerResourcePackStatusEvent.Status.values()[response.getResult().ordinal()];
 
         PlayerResourcePackStatusEvent event = bungee.getPluginManager()
@@ -156,13 +147,8 @@ public sealed class LegacyResourcePackHandler extends ResourcePackHandler permit
             {
             }
         }
-
-        if ( !peek )
-        {
-            this.tickQueue();
-        }
-
-        return queued != null && queued.getOriginalOrigin() == ResourcePackInfo.Origin.PROXY_PLUGIN;
+        this.publishState();
+        return false;
     }
 
     protected boolean shouldDisconnectForForcePack(PlayerResourcePackStatusEvent event)

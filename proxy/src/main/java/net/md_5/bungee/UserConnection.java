@@ -1,7 +1,6 @@
 package net.md_5.bungee;
 
 import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelFuture;
@@ -838,14 +837,17 @@ public final class UserConnection implements ProxiedPlayer
     public void offerResourcePack(ResourcePackInfo info)
     {
         Preconditions.checkArgument( info != null, "info" );
+        // best effort when called off the event loop: reads the latest published snapshot
         Preconditions.checkState( !resourcePackHandler.hasPackAppliedByHash( info.getHash() ), "Resource pack already applied" );
-        resourcePackHandler.queueResourcePack( info );
+        // the handler is confined to the event loop
+        ch.scheduleIfNecessary( () -> resourcePackHandler.queueResourcePack( info ) );
     }
 
     @Override
     public Collection<ResourcePackInfo> getAppliedResourcePacks()
     {
-        return ImmutableList.copyOf( resourcePackHandler.getAppliedResourcePacks() );
+        // already an immutable snapshot
+        return resourcePackHandler.getAppliedResourcePacks();
     }
 
     @Override
@@ -857,7 +859,8 @@ public final class UserConnection implements ProxiedPlayer
     @Override
     public Collection<ResourcePackInfo> getPendingResourcePacks()
     {
-        return ImmutableList.copyOf( resourcePackHandler.getPendingResourcePacks() );
+        // already an immutable snapshot
+        return resourcePackHandler.getPendingResourcePacks();
     }
 
     @Override
@@ -865,10 +868,13 @@ public final class UserConnection implements ProxiedPlayer
     {
         Preconditions.checkArgument( id != null, "id" );
         Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove a resource pack on <1.20.3" );
-        if ( this.resourcePackHandler.removeResourcePack( id ) )
+        ch.scheduleIfNecessary( () ->
         {
-            unsafe().sendPacket( new ResourcePackRemove( id ) );
-        }
+            if ( this.resourcePackHandler.removeResourcePack( id ) )
+            {
+                unsafe().sendPacket( new ResourcePackRemove( id ) );
+            }
+        } );
     }
 
     @Override
@@ -886,8 +892,11 @@ public final class UserConnection implements ProxiedPlayer
     public void clearResourcePacks()
     {
         Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove resource packs on <1.20.3" );
-        this.resourcePackHandler.clearAppliedPacks();
-        unsafe().sendPacket( new ResourcePackRemove() );
+        ch.scheduleIfNecessary( () ->
+        {
+            this.resourcePackHandler.clearAppliedPacks();
+            unsafe().sendPacket( new ResourcePackRemove() );
+        } );
     }
 
     @Override

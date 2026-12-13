@@ -1,13 +1,9 @@
 package net.md_5.bungee.connection.pack;
 
-import com.google.common.collect.ListMultimap;
-import com.google.common.collect.Multimaps;
 import io.netty.buffer.ByteBufUtil;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.ArrayDeque;
 import java.util.Map;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
@@ -19,60 +15,60 @@ import net.md_5.bungee.api.event.PlayerResourcePackStatusEvent;
 import net.md_5.bungee.protocol.packet.ResourcePackRequest;
 import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 
+// EVERYTHING must be called on channel's event loop
 @RequiredArgsConstructor
 public final class ModernResourcePackHandler extends ResourcePackHandler
 {
     private final UserConnection con;
     private final BungeeCord bungee;
-    private final ListMultimap<UUID, ResourcePackInfo> outstanding =
-        Multimaps.newListMultimap( new ConcurrentHashMap<>(), LinkedList::new );
+    // per pack id, the offers still awaiting a final response; the head is the one sent to the client
+    private final Map<UUID, Queue<ResourcePackInfo>> outstanding = new ConcurrentHashMap<>();
     private final Map<UUID, ResourcePackInfo> appliedResourcePacks = new ConcurrentHashMap<>();
     private final Map<UUID, ResourcePackInfo> pendingResourcePacks = new ConcurrentHashMap<>();
 
-    @Override
-    public Collection<ResourcePackInfo> getAppliedResourcePacks()
+    private void publishState()
     {
-        // copy is enforced in the API
-        return appliedResourcePacks.values();
-    }
-
-    @Override
-    public Collection<ResourcePackInfo> getPendingResourcePacks()
-    {
-        // copy is enforced in the API
-        return pendingResourcePacks.values();
+        this.publishState( appliedResourcePacks.values(), pendingResourcePacks.values() );
     }
 
     @Override
     public void queueResourcePack(ResourcePackInfo info)
     {
-        List<ResourcePackInfo> list = outstanding.get( info.getId() );
-        list.add( info );
-        if ( list.size() == 1 )
+        Queue<ResourcePackInfo> queue = outstanding.computeIfAbsent( info.getId(), k -> new ArrayDeque<>() );
+        queue.add( info );
+        if ( queue.size() == 1 )
         {
-            tickQueueFor( list.get( 0 ).getId() );
+            tickQueueFor( info.getId() );
         }
     }
 
     private void tickQueueFor(UUID id)
     {
-        List<ResourcePackInfo> list = outstanding.get( id );
-        if ( !list.isEmpty() )
+        Queue<ResourcePackInfo> queue = outstanding.get( id );
+        if ( queue == null )
         {
-            ResourcePackInfo queued = list.get( 0 );
-            con.unsafe().sendPacket( new ResourcePackRequest(
-                queued.getId(),
-                queued.getUrl(),
-                queued.getHash() == null ? "" : ByteBufUtil.hexDump( queued.getHash() ),
-                queued.isShouldForce(), queued.getPrompt() ) );
+            return;
         }
+        ResourcePackInfo queued = queue.peek();
+        if ( queued == null )
+        {
+            outstanding.remove( id );
+            return;
+        }
+        con.unsafe().sendPacket( new ResourcePackRequest(
+            queued.getId(),
+            queued.getUrl(),
+            queued.getHash() == null ? "" : ByteBufUtil.hexDump( queued.getHash() ),
+            queued.isShouldForce(), queued.getPrompt() ) );
     }
 
     @Override
     public boolean removeResourcePack(UUID id)
     {
-        outstanding.removeAll( id );
-        return appliedResourcePacks.remove( id ) != null | pendingResourcePacks.remove( id ) != null;
+        outstanding.remove( id );
+        boolean removed = appliedResourcePacks.remove( id ) != null | pendingResourcePacks.remove( id ) != null;
+        this.publishState();
+        return removed;
     }
 
     @Override
@@ -81,32 +77,16 @@ public final class ModernResourcePackHandler extends ResourcePackHandler
         this.outstanding.clear();
         this.pendingResourcePacks.clear();
         this.appliedResourcePacks.clear();
-    }
-
-    @Override
-    public boolean hasPackAppliedByHash(byte[] hash)
-    {
-        if ( hash == null )
-        {
-            return false;
-        }
-        for ( Map.Entry<UUID, ResourcePackInfo> entry : appliedResourcePacks.entrySet() )
-        {
-            if ( Arrays.equals( hash, entry.getValue().getHash() ) )
-            {
-                return true;
-            }
-        }
-        return false;
+        this.publishState();
     }
 
     @Override
     public boolean onResourcePackResponse(ResourcePackResponse response)
     {
         UUID id = response.getId();
-        List<ResourcePackInfo> list = outstanding.get( id );
+        Queue<ResourcePackInfo> queue = outstanding.get( id );
         boolean peek = response.getResult().isIntermediate();
-        ResourcePackInfo queued = list.isEmpty() ? null : peek ? list.get( 0 ) : list.remove( 0 );
+        ResourcePackInfo queued = queue == null ? null : peek ? queue.peek() : queue.poll();
         PlayerResourcePackStatusEvent.Status eventStatus = PlayerResourcePackStatusEvent.Status.values()[response.getResult().ordinal()];
 
         PlayerResourcePackStatusEvent event = bungee.getPluginManager()
@@ -138,6 +118,7 @@ public final class ModernResourcePackHandler extends ResourcePackHandler
                     appliedResourcePacks.put( id, queued );
                 } else
                 {
+                    this.publishState();
                     // When transitioning to another server that has a resource pack to apply,
                     // if one or more resource packs have already been applied from bungee,
                     // the player sends more than 1 SUCCESSFUL response to the backend server,
@@ -156,6 +137,7 @@ public final class ModernResourcePackHandler extends ResourcePackHandler
             {
             }
         }
+        this.publishState();
 
         if ( !peek )
         {
