@@ -177,7 +177,7 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
             return;
         }
 
-        if ( !lastSendMeta.getFlags().equals( current.getFlags() ) )
+        if ( !lastSendMeta.getImmutableFlags().equals( current.getImmutableFlags() ) )
         {
             player.unsafe().sendPacket( updateFlagsPacket( current ) );
         }

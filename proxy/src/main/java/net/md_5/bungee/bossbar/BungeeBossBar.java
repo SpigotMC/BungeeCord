@@ -2,6 +2,7 @@ package net.md_5.bungee.bossbar;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -139,7 +140,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public BaseComponent getTitle()
     {
         // copy, so callers can't mutate the snapshot that handles diff against
-        return this.meta.get().getTitle().duplicate();
+        return this.meta.get().title().duplicate();
     }
 
     @Override
@@ -154,7 +155,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public BarColor getColor()
     {
-        return this.meta.get().getColor();
+        return this.meta.get().color();
     }
 
     @Override
@@ -168,7 +169,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public float getProgress()
     {
-        return this.meta.get().getProgress();
+        return this.meta.get().progress();
     }
 
     @Override
@@ -182,7 +183,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public BarStyle getStyle()
     {
-        return this.meta.get().getStyle();
+        return this.meta.get().style();
     }
 
     @Override
@@ -196,7 +197,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public boolean isVisible()
     {
-        return this.meta.get().isVisible();
+        return this.meta.get().visible();
     }
 
     @Override
@@ -209,7 +210,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public Collection<BarFlag> getFlags()
     {
-        return ImmutableList.copyOf( this.meta.get().getFlags() );
+        return ImmutableList.copyOf( this.meta.get().getImmutableFlags() );
     }
 
     @Override
@@ -246,7 +247,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     {
         this.meta.updateAndGet( change );
         // copy first, so no packet work happens while holding the map's lock
-        for ( BossBarHandle handle : ImmutableList.copyOf( this.players.values() ) )
+        for ( BossBarHandle handle : new ArrayList<>( this.players.values() ) )
         {
             handle.scheduleUpdate();
         }

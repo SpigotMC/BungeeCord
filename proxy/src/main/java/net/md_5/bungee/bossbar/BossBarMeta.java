@@ -1,46 +1,22 @@
 package net.md_5.bungee.bossbar;
 
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.Value;
 import lombok.With;
 import net.md_5.bungee.api.boss.BarColor;
 import net.md_5.bungee.api.boss.BarFlag;
 import net.md_5.bungee.api.boss.BarStyle;
 import net.md_5.bungee.api.chat.BaseComponent;
 
-@Value
-class BossBarMeta
+
+@With
+record BossBarMeta( BaseComponent title, BarColor color, BarStyle style, float progress, Set<BarFlag> flags,
+                    boolean visible )
 {
-    @With
-    BaseComponent title;
-    @With
-    BarColor color;
-    @With
-    BarStyle style;
-    @With
-    float progress;
-    @Getter(AccessLevel.NONE)
-    EnumSet<BarFlag> flags;
-    @With
-    boolean visible;
 
-    BossBarMeta(BaseComponent title, BarColor color, BarStyle style, float progress, Collection<BarFlag> flags, boolean visible)
-    {
-        this.title = title;
-        this.color = color;
-        this.style = style;
-        this.progress = progress;
-        this.flags = flags.isEmpty() ? EnumSet.noneOf( BarFlag.class ) : EnumSet.copyOf( flags );
-        this.visible = visible;
-    }
-
-    Set<BarFlag> getFlags()
+    Set<BarFlag> getImmutableFlags()
     {
         return Collections.unmodifiableSet( this.flags );
     }
