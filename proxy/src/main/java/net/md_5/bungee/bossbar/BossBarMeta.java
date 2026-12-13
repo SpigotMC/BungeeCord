@@ -10,7 +10,6 @@ import net.md_5.bungee.api.boss.BarFlag;
 import net.md_5.bungee.api.boss.BarStyle;
 import net.md_5.bungee.api.chat.BaseComponent;
 
-
 @With
 record BossBarMeta( BaseComponent title, BarColor color, BarStyle style, float progress, Set<BarFlag> flags,
                     boolean visible )
