@@ -45,6 +45,9 @@ import net.md_5.bungee.protocol.packet.PlayerListItem;
 import net.md_5.bungee.protocol.packet.PlayerListItemRemove;
 import net.md_5.bungee.protocol.packet.PlayerListItemUpdate;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.ResourcePackRemove;
+import net.md_5.bungee.protocol.packet.ResourcePackRequest;
+import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 import net.md_5.bungee.protocol.packet.Respawn;
 import net.md_5.bungee.protocol.packet.ScoreboardDisplay;
 import net.md_5.bungee.protocol.packet.ScoreboardObjective;
@@ -707,6 +710,44 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_26_3, 0x8F ),
                     map( ProtocolConstants.MINECRAFT_26_4, 0x90 )
             );
+            TO_CLIENT.registerPacket(
+                    ResourcePackRequest.class,
+                    ResourcePackRequest::new,
+                    map( ProtocolConstants.MINECRAFT_1_8, 0x48 ),
+                    map( ProtocolConstants.MINECRAFT_1_9, 0x32 ),
+                    map( ProtocolConstants.MINECRAFT_1_12, 0x33 ),
+                    map( ProtocolConstants.MINECRAFT_1_12_1, 0x34 ),
+                    map( ProtocolConstants.MINECRAFT_1_13, 0x37 ),
+                    map( ProtocolConstants.MINECRAFT_1_14, 0x39 ),
+                    map( ProtocolConstants.MINECRAFT_1_15, 0x3A ),
+                    map( ProtocolConstants.MINECRAFT_1_16, 0x39 ),
+                    map( ProtocolConstants.MINECRAFT_1_16_2, 0x38 ),
+                    map( ProtocolConstants.MINECRAFT_1_17, 0x3C ),
+                    map( ProtocolConstants.MINECRAFT_1_19, 0x3A ),
+                    map( ProtocolConstants.MINECRAFT_1_19_1, 0x3D ),
+                    map( ProtocolConstants.MINECRAFT_1_19_3, 0x3C ),
+                    map( ProtocolConstants.MINECRAFT_1_19_4, 0x40 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_3, 0x44 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x46 ),
+                    map( ProtocolConstants.MINECRAFT_1_21_2, 0x4B ),
+                    map( ProtocolConstants.MINECRAFT_1_21_5, 0x4A ),
+                    map( ProtocolConstants.MINECRAFT_1_21_9, 0x4F ),
+                    map( ProtocolConstants.MINECRAFT_26_1, 0x51 ),
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x52 ),
+                    map( ProtocolConstants.MINECRAFT_26_4, 0x53 )
+            );
+            TO_CLIENT.registerPacket(
+                    ResourcePackRemove.class,
+                    ResourcePackRemove::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_3, 0x43 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x45 ),
+                    map( ProtocolConstants.MINECRAFT_1_21_2, 0x4A ),
+                    map( ProtocolConstants.MINECRAFT_1_21_5, 0x49 ),
+                    map( ProtocolConstants.MINECRAFT_1_21_9, 0x4E ),
+                    map( ProtocolConstants.MINECRAFT_26_1, 0x50 ),
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x51 ),
+                    map( ProtocolConstants.MINECRAFT_26_4, 0x52 )
+            );
 
             TO_SERVER.registerPacket(
                     KeepAlive.class,
@@ -847,6 +888,27 @@ public enum Protocol
                     CustomClickAction::new,
                     map( ProtocolConstants.MINECRAFT_1_21_6, 0x41 ),
                     map( ProtocolConstants.MINECRAFT_26_1, 0x44 )
+            );
+            TO_SERVER.registerPacket(
+                    ResourcePackResponse.class,
+                    ResourcePackResponse::new,
+                    map( ProtocolConstants.MINECRAFT_1_8, 0x19 ),
+                    map( ProtocolConstants.MINECRAFT_1_9, 0x16 ),
+                    map( ProtocolConstants.MINECRAFT_1_12_2, 0x18 ),
+                    map( ProtocolConstants.MINECRAFT_1_13, 0x1D ),
+                    map( ProtocolConstants.MINECRAFT_1_14, 0x1F ),
+                    map( ProtocolConstants.MINECRAFT_1_16, 0x20 ),
+                    map( ProtocolConstants.MINECRAFT_1_16_2, 0x21 ),
+                    map( ProtocolConstants.MINECRAFT_1_19, 0x23 ),
+                    map( ProtocolConstants.MINECRAFT_1_19_1, 0x24 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_2, 0x27 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_3, 0x28 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x2B ),
+                    map( ProtocolConstants.MINECRAFT_1_21_2, 0x2D ),
+                    map( ProtocolConstants.MINECRAFT_1_21_4, 0x2F ),
+                    map( ProtocolConstants.MINECRAFT_1_21_6, 0x30 ),
+                    map( ProtocolConstants.MINECRAFT_26_1, 0x31 ),
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x32 )
             );
         }
     },
@@ -1033,6 +1095,19 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_21_6, 0x12 ),
                     map( ProtocolConstants.MINECRAFT_26_3, 0x13 )
             );
+            TO_CLIENT.registerPacket(
+                    ResourcePackRemove.class,
+                    ResourcePackRemove::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_3, 0x06 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x08 )
+            );
+            TO_CLIENT.registerPacket(
+                    ResourcePackRequest.class,
+                    ResourcePackRequest::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_2, 0x06 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_3, 0x07 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x09 )
+            );
 
             TO_SERVER.registerPacket(
                     ClientSettings.class,
@@ -1066,6 +1141,12 @@ public enum Protocol
                     CustomClickAction.class,
                     CustomClickAction::new,
                     map( ProtocolConstants.MINECRAFT_1_21_6, 0x08 )
+            );
+            TO_SERVER.registerPacket(
+                    ResourcePackResponse.class,
+                    ResourcePackResponse::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_2, 0x05 ),
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x06 )
             );
         }
     };

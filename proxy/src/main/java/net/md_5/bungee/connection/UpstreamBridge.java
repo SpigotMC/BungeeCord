@@ -38,6 +38,7 @@ import net.md_5.bungee.protocol.packet.LoginAcknowledged;
 import net.md_5.bungee.protocol.packet.LoginPayloadResponse;
 import net.md_5.bungee.protocol.packet.OptionsApplied;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.ResourcePackResponse;
 import net.md_5.bungee.protocol.packet.StartConfiguration;
 import net.md_5.bungee.protocol.packet.TabCompleteRequest;
 import net.md_5.bungee.protocol.packet.TabCompleteResponse;
@@ -107,6 +108,13 @@ public class UpstreamBridge extends PacketHandler
             // packets which switch the protocol phase are exempt, they are what advances the server connection to the new phase
             if ( packet.protocol != serverEncode && ( packet.packet == null || packet.packet.nextProtocol() == null ) )
             {
+                if ( packet.packet instanceof ResourcePackResponse resourcePackResponse )
+                {
+                    // The client may answer a resource pack offer (e.g. a finished download) right before it switches
+                    // to the configuration phase. It must not reach the server, but our state has to see it,
+                    // otherwise the offer stays outstanding forever and blocks the queue.
+                    con.getResourcePackHandler().onResourcePackResponse( resourcePackResponse );
+                }
                 return false;
             }
         }
@@ -198,6 +206,15 @@ public class UpstreamBridge extends PacketHandler
             }
         }
         throw CancelSendSignal.INSTANCE;
+    }
+
+    @Override
+    public void handle(ResourcePackResponse resourcePackResponse) throws Exception
+    {
+        if ( con.getResourcePackHandler().onResourcePackResponse( resourcePackResponse ) )
+        {
+            throw CancelSendSignal.INSTANCE;
+        }
     }
 
     @Override

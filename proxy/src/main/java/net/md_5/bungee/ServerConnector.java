@@ -343,6 +343,13 @@ public class ServerConnector extends PacketHandler
                 DefinedPacket.writeString( bungee.getName() + " (" + bungee.getVersion() + ")", brand );
                 user.unsafe().sendPacket( new PluginMessage( user.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_13 ? "minecraft:brand" : "MC|Brand", DefinedPacket.toArray( brand ), handshakeHandler != null && handshakeHandler.isServerForge() ) );
                 brand.release();
+
+                if ( user.getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_20_2 )
+                {
+                    // No configuration phase (1.20.2+ get it there, see DownstreamBridge),
+                    // the client is in game now, so it can take the proxy's resource pack
+                    user.queueConfiguredResourcePack();
+                }
             }
 
             user.setDimension( login.getDimension() );
@@ -464,6 +471,8 @@ public class ServerConnector extends PacketHandler
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
         user.setServer( server );
+        // the previous server is gone, so are the resource packs it queued, and we did not send yet
+        user.getResourcePackHandler().dropUnsentServerPacks( server );
         ch.getHandle().pipeline().get( HandlerBoss.class ).setHandler( new DownstreamBridge( bungee, user, server ) );
 
         bungee.getPluginManager().callEvent( new ServerSwitchEvent( user, from ) );
