@@ -11,9 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -43,6 +48,7 @@ import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.PendingConnection;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 import net.md_5.bungee.api.event.LoginEvent;
 import net.md_5.bungee.api.event.PlayerHandshakeEvent;
 import net.md_5.bungee.api.event.PostLoginEvent;
@@ -62,6 +68,7 @@ import net.md_5.bungee.protocol.PacketWrapper;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.PlayerPublicKey;
+import net.md_5.bungee.protocol.data.Property;
 import net.md_5.bungee.protocol.packet.ApplyOptions;
 import net.md_5.bungee.protocol.packet.CookieRequest;
 import net.md_5.bungee.protocol.packet.CookieResponse;
@@ -690,6 +697,32 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                     return;
                 }
 
+                // update profile properties
+                Collection<ProfileProperty> apiProperties = result.getProfileProperties();
+                if ( !apiProperties.isEmpty() )
+                {
+                    Property[] protocolProperties = new Property[ apiProperties.size() ];
+                    int idx = 0;
+                    for ( ProfileProperty api : apiProperties )
+                    {
+                        // silently skip nulls
+                        // todo: should this be a silent skip?
+                        if ( api.getName() == null || api.getValue() == null )
+                        {
+                            continue;
+                        }
+                        protocolProperties[ idx ] = new Property( api.getName(), api.getValue(), api.getSignature() );
+                        idx++;
+                    }
+                    if ( loginProfile != null )
+                    {
+                        loginProfile.setProperties( protocolProperties );
+                    } else
+                    {
+                        loginProfile = new LoginResult( getUUID(), getName(), protocolProperties );
+                    }
+                }
+
                 userCon = new UserConnection( bungee, ch, getName(), InitialHandler.this );
                 userCon.setCompressionThreshold( BungeeCord.getInstance().config.getCompressionThreshold() );
 
@@ -702,8 +735,20 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             }
         };
 
-        // fire login event
-        bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
+        if ( this.checkProfile() )
+        {
+            // fire login event
+            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
+        } else
+        {
+            // fire login event
+            List<ProfileProperty> properties = new ArrayList<>();
+            for ( Property protocol : this.loginProfile.getProperties() )
+            {
+                properties.add( new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) );
+            }
+            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, properties, eventLoopCallback( complete ) ) );
+        }
     }
 
     private void finish2()
@@ -950,6 +995,64 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             unsafe.sendPacket( new LoginPayloadRequest( id, channel, data ) );
         } );
         return future;
+    }
+
+    @Override
+    public Collection<ProfileProperty> getProfileProperties()
+    {
+        if ( checkProfile() )
+        {
+            return Collections.emptyList();
+        }
+        return Arrays.stream( this.loginProfile.getProperties() )
+            .map( protocol -> new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) )
+            .toList();
+    }
+
+    private boolean checkProfile()
+    {
+        return this.loginProfile == null || this.loginProfile.getProperties() == null || this.loginProfile.getProperties().length == 0;
+    }
+
+    private boolean equals(Property protocol, ProfileProperty api)
+    {
+        return new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ).equals( api );
+    }
+
+    @Override
+    public boolean hasProfileProperty(ProfileProperty property)
+    {
+        Preconditions.checkArgument( property != null, "property" );
+        if ( checkProfile() )
+        {
+            return false;
+        }
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( this.equals( protocol, property ) )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasProfileProperty(String propertyName)
+    {
+        Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
+        if ( this.checkProfile() )
+        {
+            return false;
+        }
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( protocol.getName().equals( propertyName ) )
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // this method is used for event execution
