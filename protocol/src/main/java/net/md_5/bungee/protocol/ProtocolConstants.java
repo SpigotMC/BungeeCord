@@ -58,6 +58,7 @@ public class ProtocolConstants
     public static final int MINECRAFT_26_2 = 776;
     public static final int MINECRAFT_26_3 = 777;
     public static final int MINECRAFT_26_4 = 778;
+    public static final int MINECRAFT_26_4_1 = 779;
     public static final List<String> SUPPORTED_VERSIONS;
     public static final List<Integer> SUPPORTED_VERSION_IDS;
 
@@ -131,7 +132,8 @@ public class ProtocolConstants
                 ProtocolConstants.MINECRAFT_26_1,
                 ProtocolConstants.MINECRAFT_26_2,
                 ProtocolConstants.MINECRAFT_26_3,
-                ProtocolConstants.MINECRAFT_26_4
+                ProtocolConstants.MINECRAFT_26_4,
+                ProtocolConstants.MINECRAFT_26_4_1
         );
 
         if ( SNAPSHOT_SUPPORT )

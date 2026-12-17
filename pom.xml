@@ -250,6 +250,7 @@
                                     <excludes>
                                         <!-- org.apache.maven:maven-resolver-transport-apache is inconsistent -->
                                         <exclude>commons-codec:commons-codec</exclude>
+                                        <exclude>commons-logging:commons-logging</exclude>
                                         <!-- From maven-resolver but we need the latest version -->
                                         <exclude>com.google.code.gson:gson</exclude>
                                         <exclude>com.google.errorprone:error_prone_annotations</exclude>
