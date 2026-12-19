@@ -82,6 +82,8 @@ public class HandlerBoss extends ChannelInboundHandlerAdapter
         if ( handler != null )
         {
             handler.writabilityChanged( channel );
+            // held back packets count towards the write buffer watermark, send them so they do not keep the channel unwritable
+            channel.forceFlush();
         }
     }
 
@@ -162,6 +164,15 @@ public class HandlerBoss extends ChannelInboundHandlerAdapter
         } finally
         {
             packet.trySingleRelease();
+        }
+    }
+
+    @Override
+    public void channelReadComplete(ChannelHandlerContext ctx) throws Exception
+    {
+        if ( handler != null )
+        {
+            handler.channelReadComplete( channel );
         }
     }
 

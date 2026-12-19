@@ -23,6 +23,11 @@ import net.md_5.bungee.protocol.packet.Kick;
 public class ChannelWrapper
 {
 
+    // packets held back at most, a burst of small packets then leaves with a single write, 0 disables the consolidation
+    private static final int MAX_CONSOLIDATION = Integer.getInteger( "net.md_5.bungee.flush-consolidation-limit", 256 );
+    // bytes held back at most, large packets (chunks) must not wait until a whole burst is processed
+    private static final int MAX_CONSOLIDATION_BYTES = Integer.getInteger( "net.md_5.bungee.flush-consolidation-bytes", 1 << 16 );
+
     private final Channel ch;
     @Getter
     @Setter
@@ -38,6 +43,13 @@ public class ChannelWrapper
     @Getter
     @Setter
     private int pendingCompressionThreshold = -1;
+    // flush consolidation state, only accessed by the event loop and therefore not synchronized
+    private boolean consolidate;
+    private int consolidationCounter;
+    private int consolidationBytes;
+    private boolean flushScheduled;
+    // cached, scheduling the flush must not allocate on the hot path
+    private final Runnable flushTask = this::flushPending;
 
     public ChannelWrapper(ChannelHandlerContext ctx)
     {
@@ -63,6 +75,8 @@ public class ChannelWrapper
     public void setEncodeProtocol(Protocol protocol)
     {
         getMinecraftEncoder().setProtocol( protocol );
+        // only the game phase has bursts worth batching, handshake, login and configuration keep flushing each packet
+        consolidate = protocol == Protocol.GAME;
     }
 
     public void setProtocol(Protocol protocol)
@@ -94,33 +108,89 @@ public class ChannelWrapper
 
     public void write(Object packet)
     {
+        // checked by the calling thread, a packet sent from another thread right before a disconnect must still go out
         if ( !closed )
         {
-            DefinedPacket defined = null;
-            if ( packet instanceof PacketWrapper )
+            if ( ch.eventLoop().inEventLoop() )
             {
-                PacketWrapper wrapper = (PacketWrapper) packet;
-                wrapper.setReleased( true );
-                ch.writeAndFlush( wrapper.buf, ch.voidPromise() );
-                defined = wrapper.packet;
+                write0( packet );
             } else
             {
-                ch.writeAndFlush( packet, ch.voidPromise() );
-                if ( packet instanceof DefinedPacket )
-                {
-                    defined = (DefinedPacket) packet;
-                }
-            }
-
-            if ( defined != null )
-            {
-                Protocol nextProtocol = defined.nextProtocol();
-                if ( nextProtocol != null )
-                {
-                    setEncodeProtocol( nextProtocol );
-                }
+                // plugins can send packets from any thread, the flush consolidation is confined to the event loop
+                ch.eventLoop().execute( () -> write0( packet ) );
             }
         }
+    }
+
+    private void write0(Object packet)
+    {
+        DefinedPacket defined = null;
+        if ( packet instanceof PacketWrapper )
+        {
+            PacketWrapper wrapper = (PacketWrapper) packet;
+            wrapper.setReleased( true );
+            // read before the write, afterwards the buffer belongs to the pipeline
+            consolidationBytes += wrapper.buf.readableBytes();
+            ch.write( wrapper.buf, ch.voidPromise() );
+            defined = wrapper.packet;
+        } else
+        {
+            ch.write( packet, ch.voidPromise() );
+            if ( packet instanceof DefinedPacket )
+            {
+                defined = (DefinedPacket) packet;
+            }
+        }
+
+        // the packet is already encoded at this point, the protocol can be switched without flushing first
+        if ( defined != null )
+        {
+            Protocol nextProtocol = defined.nextProtocol();
+            if ( nextProtocol != null )
+            {
+                setEncodeProtocol( nextProtocol );
+            }
+        }
+        signalFlush();
+    }
+
+    private void signalFlush()
+    {
+        if ( !consolidate || consolidationCounter >= MAX_CONSOLIDATION || consolidationBytes >= MAX_CONSOLIDATION_BYTES )
+        {
+            forceFlush();
+        } else
+        {
+            consolidationCounter++;
+            if ( !flushScheduled )
+            {
+                // only reads of the other side flush for us, packets of plugins, commands or replies to the own side would wait
+                ch.eventLoop().execute( flushTask );
+                flushScheduled = true;
+            }
+        }
+    }
+
+    private void flushPending()
+    {
+        flushScheduled = false;
+        // usually the read complete of the other side has flushed already
+        if ( consolidationCounter != 0 )
+        {
+            forceFlush();
+        }
+    }
+
+    /**
+     * Flushes all packets which have been written but not flushed yet, must be
+     * called from the event loop.
+     */
+    public void forceFlush()
+    {
+        // reset first, a packet written by a handler during the flush has to count as held back again
+        consolidationCounter = 0;
+        consolidationBytes = 0;
+        ch.flush();
     }
 
     public void markClosed()

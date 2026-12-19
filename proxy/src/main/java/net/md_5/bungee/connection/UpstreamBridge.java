@@ -389,6 +389,17 @@ public class UpstreamBridge extends PacketHandler
     }
 
     @Override
+    public void channelReadComplete(ChannelWrapper channel) throws Exception
+    {
+        ServerConnection server = con.getServer();
+        if ( server != null && server.isConnected() )
+        {
+            // everything forwarded to the server during this read leaves with a single write
+            server.getCh().forceFlush();
+        }
+    }
+
+    @Override
     public String toString()
     {
         return "[" + con.getName() + "] -> UpstreamBridge";
