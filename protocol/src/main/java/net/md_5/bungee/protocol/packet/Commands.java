@@ -23,12 +23,13 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -130,7 +131,9 @@ public class Commands extends DefinedPacket
     @Override
     public void write(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
-        Map<CommandNode, Integer> indexMap = new LinkedHashMap<>();
+        // By identity, as argument nodes with the same name and type have the same hash code
+        Map<CommandNode, Integer> indexMap = new IdentityHashMap<>();
+        List<CommandNode> nodes = new ArrayList<>();
         Deque<CommandNode> nodeQueue = new ArrayDeque<>();
         nodeQueue.add( root );
 
@@ -143,6 +146,7 @@ public class Commands extends DefinedPacket
                 // Index the new node
                 int currentIndex = indexMap.size();
                 indexMap.put( command, currentIndex );
+                nodes.add( command );
 
                 // Queue children and redirect for processing
                 nodeQueue.addAll( command.getChildren() );
@@ -154,15 +158,10 @@ public class Commands extends DefinedPacket
         }
 
         // Write out size
-        writeVarInt( indexMap.size(), buf );
+        writeVarInt( nodes.size(), buf );
 
-        int currentIndex = 0;
-        for ( Map.Entry<CommandNode, Integer> entry : indexMap.entrySet() )
+        for ( CommandNode node : nodes )
         {
-            // Using a LinkedHashMap, but sanity check this assumption
-            Preconditions.checkState( entry.getValue() == currentIndex++, "Iteration out of order!" );
-
-            CommandNode node = entry.getKey();
             byte flags = 0;
 
             if ( node.getRedirect() != null )
