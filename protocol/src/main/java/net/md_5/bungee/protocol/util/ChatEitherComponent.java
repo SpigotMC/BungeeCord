@@ -1,13 +1,11 @@
 package net.md_5.bungee.protocol.util;
 
-import lombok.EqualsAndHashCode;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.nbt.TypedTag;
 
 @ToString
-@EqualsAndHashCode
 @RequiredArgsConstructor
 class ChatEitherComponent implements ChatEither
 {
