@@ -2,6 +2,7 @@ package net.md_5.bungee.api.connection;
 
 import java.net.InetSocketAddress;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.md_5.bungee.api.config.ListenerInfo;
@@ -143,12 +144,13 @@ public interface PendingConnection extends Connection
     void setProfileProperties(Collection<ProfileProperty> properties);
 
     /**
-     * Check whether the given profile property is present for this connection.
+     * Returns a {@link Optional} which may be fulfilled with a profile property if
+     * a property with the given name is present.
      *
-     * @param property property to check
-     * @return <code>true</code> if present, <code>false</code> otherwise.
+     * @param propertyName the name of the profile property to get
+     * @return optional with a profile property if present, empty one otherwise
      */
-    boolean hasProfileProperty(ProfileProperty property);
+    Optional<ProfileProperty> getProfileProperty(String propertyName);
 
     /**
      * Check whether the given profile property name has an associated profile property

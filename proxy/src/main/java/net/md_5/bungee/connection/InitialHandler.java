@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -972,6 +973,13 @@ public class InitialHandler extends PacketHandler implements PendingConnection
     @Override
     public void setProfileProperties(Collection<ProfileProperty> properties)
     {
+        Preconditions.checkArgument( properties != null, "properties" );
+        if ( properties.isEmpty() && !checkProfile() )
+        {
+            // fast set to null
+            this.loginProfile.setProperties( null );
+            return;
+        }
         Property[] protocolProperties = new Property[properties.size()];
         int idx = 0;
         for ( ProfileProperty api : properties )
@@ -997,27 +1005,22 @@ public class InitialHandler extends PacketHandler implements PendingConnection
         return this.loginProfile == null || this.loginProfile.getProperties() == null || this.loginProfile.getProperties().length == 0;
     }
 
-    private boolean equals(Property protocol, ProfileProperty api)
-    {
-        return new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ).equals( api );
-    }
-
     @Override
-    public boolean hasProfileProperty(ProfileProperty property)
+    public Optional<ProfileProperty> getProfileProperty(String propertyName)
     {
-        Preconditions.checkArgument( property != null, "property" );
-        if ( checkProfile() )
+        Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
+        if ( this.checkProfile() )
         {
-            return false;
+            return Optional.empty();
         }
         for ( Property protocol : this.loginProfile.getProperties() )
         {
-            if ( this.equals( protocol, property ) )
+            if ( protocol.getName().equals( propertyName ) )
             {
-                return true;
+                return Optional.of( new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) );
             }
         }
-        return false;
+        return Optional.empty();
     }
 
     @Override
