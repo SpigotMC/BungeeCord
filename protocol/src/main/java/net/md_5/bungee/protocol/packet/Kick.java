@@ -11,6 +11,7 @@ import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.TagUtil;
 
 @Data
 @NoArgsConstructor
@@ -38,7 +39,13 @@ public class Kick extends DefinedPacket
     {
         if ( protocol == Protocol.LOGIN )
         {
-            writeString( ChatSerializer.forVersion( protocolVersion ).toString( message.get() ), buf );
+            if ( message.hasDeserialized() )
+            {
+                writeString( ChatSerializer.forVersion( protocolVersion ).toString( message.get() ), buf );
+            } else
+            {
+                writeString( message.original().getLeftOrCompute( (nbt) -> ChatSerializer.forVersion( protocolVersion ).toString( TagUtil.toJson( nbt ) ) ), buf );
+            }
         } else
         {
             writeBaseComponent( message, buf, protocolVersion );
