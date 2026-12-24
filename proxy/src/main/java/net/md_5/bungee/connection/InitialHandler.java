@@ -697,32 +697,6 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                     return;
                 }
 
-                // update profile properties
-                Collection<ProfileProperty> apiProperties = result.getProfileProperties();
-                if ( !apiProperties.isEmpty() )
-                {
-                    Property[] protocolProperties = new Property[ apiProperties.size() ];
-                    int idx = 0;
-                    for ( ProfileProperty api : apiProperties )
-                    {
-                        // silently skip nulls
-                        // todo: should this be a silent skip?
-                        if ( api.getName() == null || api.getValue() == null )
-                        {
-                            continue;
-                        }
-                        protocolProperties[ idx ] = new Property( api.getName(), api.getValue(), api.getSignature() );
-                        idx++;
-                    }
-                    if ( loginProfile != null )
-                    {
-                        loginProfile.setProperties( protocolProperties );
-                    } else
-                    {
-                        loginProfile = new LoginResult( getUUID(), getName(), protocolProperties );
-                    }
-                }
-
                 userCon = new UserConnection( bungee, ch, getName(), InitialHandler.this );
                 userCon.setCompressionThreshold( BungeeCord.getInstance().config.getCompressionThreshold() );
 
@@ -735,20 +709,8 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             }
         };
 
-        if ( this.checkProfile() )
-        {
-            // fire login event
-            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
-        } else
-        {
-            // fire login event
-            List<ProfileProperty> properties = new ArrayList<>();
-            for ( Property protocol : this.loginProfile.getProperties() )
-            {
-                properties.add( new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) );
-            }
-            bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, properties, eventLoopCallback( complete ) ) );
-        }
+        // fire login event
+        bungee.getPluginManager().callEvent( new LoginEvent( InitialHandler.this, eventLoopCallback( complete ) ) );
     }
 
     private void finish2()
@@ -1007,6 +969,29 @@ public class InitialHandler extends PacketHandler implements PendingConnection
         return Arrays.stream( this.loginProfile.getProperties() )
             .map( protocol -> new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) )
             .toList();
+    }
+
+    @Override
+    public void setProfileProperties(Collection<ProfileProperty> properties)
+    {
+        Property[] protocolProperties = new Property[properties.size()];
+        int idx = 0;
+        for ( ProfileProperty api : properties )
+        {
+            if ( api != null && api.getName() != null && api.getValue() != null )
+            {
+                protocolProperties[idx] = new Property( api.getName(), api.getValue(), api.getSignature() );
+                idx++;
+            }
+        }
+
+        if ( this.loginProfile == null )
+        {
+            this.loginProfile = new LoginResult( getUUID(), getName(), protocolProperties );
+        } else
+        {
+            this.loginProfile.setProperties( protocolProperties );
+        }
     }
 
     private boolean checkProfile()

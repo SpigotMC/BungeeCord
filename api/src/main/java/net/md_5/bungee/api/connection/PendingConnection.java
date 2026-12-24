@@ -127,13 +127,20 @@ public interface PendingConnection extends Connection
     CompletableFuture<byte[]> sendData(String channel, byte[] data);
 
     /**
-     * Returns an immutable copy of the profile properties this connection has. The result of
-     * the return value may be different depending if the properties are accessed before or after
-     * {@link net.md_5.bungee.api.event.LoginEvent} has been called.
+     * Returns an immutable copy of the profile properties this connection has.
      *
      * @return profile properties
      */
     Collection<ProfileProperty> getProfileProperties();
+
+    /**
+     * Set new profile properties for this connection. Changes apply immediately
+     * if the connection is <i>initial</i> to bungee (e.g. setting them in {@link net.md_5.bungee.api.event.PreLoginEvent}
+     * or {@link net.md_5.bungee.api.event.LoginEvent}), otherwise they apply when the client switches servers.
+     *
+     * @param properties the profile properties to set
+     */
+    void setProfileProperties(Collection<ProfileProperty> properties);
 
     /**
      * Check whether the given profile property is present for this connection.
