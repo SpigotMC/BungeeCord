@@ -16,7 +16,7 @@ import io.netty.handler.codec.http.HttpVersion;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import net.md_5.bungee.api.Callback;
@@ -27,7 +27,7 @@ public class HttpClient
 {
 
     public static final int TIMEOUT = 5000;
-    private static final Cache<String, InetAddress> addressCache = CacheBuilder.newBuilder().expireAfterWrite( 1, TimeUnit.MINUTES ).build();
+    private static final Cache<String, InetAddress> addressCache = CacheBuilder.newBuilder().expireAfterWrite( Duration.ofMinutes( 1 ) ).build();
 
     public static void get(String url, EventLoop eventLoop, final Callback<String> callback)
     {
