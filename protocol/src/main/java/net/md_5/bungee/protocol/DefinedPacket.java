@@ -241,13 +241,13 @@ public abstract class DefinedPacket
                 writeTag( nbt, buf, protocolVersion );
             } else
             {
-                Either<String, TypedTag> eitherStrJsonElem = message.original();
-                if ( eitherStrJsonElem.isLeft() )
+                Either<String, TypedTag> eitherJsonNbt = message.original();
+                if ( eitherJsonNbt.isLeft() )
                 {
-                    writeTag( TagUtil.fromJson( JsonParser.parseString( eitherStrJsonElem.getLeft() ) ), buf, protocolVersion );
+                    writeTag( TagUtil.fromJson( JsonParser.parseString( eitherJsonNbt.getLeft() ) ), buf, protocolVersion );
                 } else
                 {
-                    writeTag( eitherStrJsonElem.getRight(), buf, protocolVersion );
+                    writeTag( eitherJsonNbt.getRight(), buf, protocolVersion );
                 }
             }
         } else
@@ -259,13 +259,13 @@ public abstract class DefinedPacket
                 writeString( string, buf );
             } else
             {
-                Either<String, TypedTag> eitherStrJsonElem = message.original();
-                if ( eitherStrJsonElem.isLeft() )
+                Either<String, TypedTag> eitherJsonNbt = message.original();
+                if ( eitherJsonNbt.isLeft() )
                 {
-                    writeString( eitherStrJsonElem.getLeft(), buf );
+                    writeString( eitherJsonNbt.getLeft(), buf );
                 } else
                 {
-                    String string = ChatSerializer.forVersion( protocolVersion ).toString( TagUtil.toJson( eitherStrJsonElem.getRight() ) );
+                    String string = ChatSerializer.forVersion( protocolVersion ).toString( TagUtil.toJson( eitherJsonNbt.getRight() ) );
 
                     writeString( string, buf );
                 }
