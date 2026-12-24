@@ -7,7 +7,6 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.VersionedComponentSerializer;
 import net.md_5.bungee.nbt.TypedTag;
 import net.md_5.bungee.protocol.ChatSerializer;
-import org.jetbrains.annotations.NotNull;
 
 @ToString
 @EqualsAndHashCode(callSuper = true)
@@ -26,7 +25,7 @@ class ChatEitherTag extends ChatEitherCapturing
         this.serializer = serializer;
     }
 
-    @NotNull
+    @NonNull
     @Override
     public BaseComponent deserialize()
     {
