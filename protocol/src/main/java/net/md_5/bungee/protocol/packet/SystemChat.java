@@ -9,7 +9,7 @@ import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatDeserializable;
+import net.md_5.bungee.protocol.util.ChatEither;
 
 @Data
 @NoArgsConstructor
@@ -18,7 +18,7 @@ import net.md_5.bungee.protocol.util.ChatDeserializable;
 public class SystemChat extends DefinedPacket
 {
 
-    private ChatDeserializable message;
+    private ChatEither message;
     private int position;
 
     @Override

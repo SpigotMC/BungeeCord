@@ -60,8 +60,7 @@ import net.md_5.bungee.protocol.packet.ScoreboardScoreReset;
 import net.md_5.bungee.protocol.packet.SetCompression;
 import net.md_5.bungee.protocol.packet.StartConfiguration;
 import net.md_5.bungee.protocol.packet.ViewDistance;
-import net.md_5.bungee.protocol.util.ChatComponentDeserializable;
-import net.md_5.bungee.protocol.util.ChatDeserializable;
+import net.md_5.bungee.protocol.util.ChatEither;
 import net.md_5.bungee.protocol.util.Either;
 import net.md_5.bungee.util.AddressUtil;
 import net.md_5.bungee.util.BufUtil;
@@ -355,10 +354,10 @@ public class ServerConnector extends PacketHandler
             Scoreboard serverScoreboard = user.getServerSentScoreboard();
             for ( Objective objective : serverScoreboard.getObjectives() )
             {
-                Either<String, ChatDeserializable> value;
+                Either<String, ChatEither> value;
                 if ( user.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_13 )
                 {
-                    value = Either.right( new ChatComponentDeserializable( user.getChatSerializer().deserialize( objective.getValue() ) ) );
+                    value = Either.right( ChatEither.from( user.getChatSerializer().deserialize( objective.getValue() ) ) );
                 } else
                 {
                     value = Either.left( objective.getValue() );
@@ -374,7 +373,7 @@ public class ServerConnector extends PacketHandler
                     user.unsafe().sendPacket( new ScoreboardScoreReset( score.getItemName(), null ) );
                 } else
                 {
-                    user.unsafe().sendPacket( new ScoreboardScore( score.getItemName(), (byte) 1, score.getScoreName(), score.getValue(), (ChatDeserializable) null, null ) );
+                    user.unsafe().sendPacket( new ScoreboardScore( score.getItemName(), (byte) 1, score.getScoreName(), score.getValue(), (ChatEither) null, null ) );
                 }
             }
             for ( Team team : serverScoreboard.getTeams() )

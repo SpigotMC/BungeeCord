@@ -9,7 +9,7 @@ import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.NumberFormat;
-import net.md_5.bungee.protocol.util.ChatDeserializable;
+import net.md_5.bungee.protocol.util.ChatEither;
 
 @Data
 @NoArgsConstructor
@@ -25,7 +25,7 @@ public class ScoreboardScore extends DefinedPacket
     private byte action;
     private String scoreName;
     private int value;
-    private ChatDeserializable displayName;
+    private ChatEither displayName;
     private NumberFormat numberFormat;
 
     @Override

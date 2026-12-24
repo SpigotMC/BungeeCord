@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatDeserializable;
+import net.md_5.bungee.protocol.util.ChatEither;
 
 @Data
 @NoArgsConstructor
@@ -17,8 +17,8 @@ import net.md_5.bungee.protocol.util.ChatDeserializable;
 public class PlayerListHeaderFooter extends DefinedPacket
 {
 
-    private ChatDeserializable header;
-    private ChatDeserializable footer;
+    private ChatEither header;
+    private ChatEither footer;
 
     @Override
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)

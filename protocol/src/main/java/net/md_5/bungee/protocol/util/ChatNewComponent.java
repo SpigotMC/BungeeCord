@@ -9,7 +9,7 @@ import net.md_5.bungee.nbt.TypedTag;
 @ToString
 @EqualsAndHashCode
 @RequiredArgsConstructor
-public class ChatComponentDeserializable implements ChatDeserializable
+class ChatNewComponent implements ChatNew
 {
     private final BaseComponent value;
 
@@ -20,7 +20,7 @@ public class ChatComponentDeserializable implements ChatDeserializable
     }
 
     @Override
-    public Either<String, TypedTag> original()
+    public TypedTag original()
     {
         return null;
     }

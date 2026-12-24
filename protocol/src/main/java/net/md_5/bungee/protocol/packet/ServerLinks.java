@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatNewDeserializable;
+import net.md_5.bungee.protocol.util.ChatNew;
 import net.md_5.bungee.protocol.util.Either;
 
 @Data
@@ -27,7 +27,7 @@ public class ServerLinks extends DefinedPacket
         links = new Link[ len ];
         for ( int i = 0; i < len; i++ )
         {
-            Either<Integer, ChatNewDeserializable> type;
+            Either<Integer, ChatNew> type;
             if ( buf.readBoolean() )
             {
                 type = Either.left( readVarInt( buf ) );
@@ -47,7 +47,7 @@ public class ServerLinks extends DefinedPacket
         writeVarInt( links.length, buf );
         for ( Link link : links )
         {
-            Either<Integer, ChatNewDeserializable> type = link.getType();
+            Either<Integer, ChatNew> type = link.getType();
             if ( type.isLeft() )
             {
                 buf.writeBoolean( true );
@@ -71,7 +71,7 @@ public class ServerLinks extends DefinedPacket
     public static class Link
     {
 
-        private final Either<Integer, ChatNewDeserializable> type;
+        private final Either<Integer, ChatNew> type;
         private final String url;
     }
 }

@@ -10,16 +10,15 @@ import net.md_5.bungee.nbt.TypedTag;
 @ToString
 @EqualsAndHashCode
 @RequiredArgsConstructor
-public abstract class ChatNewCapturingDeserializable implements ChatNewDeserializable
+abstract class ChatEitherCapturing implements ChatEither
 {
     @NonNull
-    private final TypedTag original;
+    private final Either<String, TypedTag> original;
     private BaseComponent deserialized;
 
     /**
      * Method called to get the deserialized value. Called only once unless multiple threads are calling get() at the
      * same time.
-     *
      * @return the deserialized value
      */
     @NonNull
@@ -42,7 +41,7 @@ public abstract class ChatNewCapturingDeserializable implements ChatNewDeseriali
     }
 
     @Override
-    public final TypedTag original()
+    public final Either<String, TypedTag> original()
     {
         return original;
     }

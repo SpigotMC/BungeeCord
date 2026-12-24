@@ -10,7 +10,7 @@ import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.NumberFormat;
-import net.md_5.bungee.protocol.util.ChatDeserializable;
+import net.md_5.bungee.protocol.util.ChatEither;
 import net.md_5.bungee.protocol.util.Either;
 
 @Data
@@ -21,7 +21,7 @@ public class ScoreboardObjective extends DefinedPacket
 {
 
     private String name;
-    private Either<String, ChatDeserializable> value;
+    private Either<String, ChatEither> value;
     private HealthDisplay type;
     /**
      * 0 to create, 1 to remove, 2 to update display text.

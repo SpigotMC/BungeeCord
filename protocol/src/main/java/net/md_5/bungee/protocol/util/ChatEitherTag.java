@@ -11,16 +11,16 @@ import org.jetbrains.annotations.NotNull;
 
 @ToString
 @EqualsAndHashCode(callSuper = true)
-public class ChatDeserializableTag extends ChatCapturingDeserializable
+class ChatEitherTag extends ChatEitherCapturing
 {
     private final @NonNull VersionedComponentSerializer serializer;
 
-    public ChatDeserializableTag(int protocolVersion, @NonNull TypedTag chatTag)
+    ChatEitherTag(int protocolVersion, @NonNull TypedTag chatTag)
     {
         this( ChatSerializer.forVersion( protocolVersion ), chatTag );
     }
 
-    public ChatDeserializableTag(@NonNull VersionedComponentSerializer serializer, @NonNull TypedTag chatTag)
+    ChatEitherTag(@NonNull VersionedComponentSerializer serializer, @NonNull TypedTag chatTag)
     {
         super( Either.right( chatTag ) );
         this.serializer = serializer;

@@ -5,24 +5,24 @@ import lombok.NonNull;
 import lombok.ToString;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.VersionedComponentSerializer;
+import net.md_5.bungee.nbt.TypedTag;
 import net.md_5.bungee.protocol.ChatSerializer;
 import org.jetbrains.annotations.NotNull;
 
 @ToString
 @EqualsAndHashCode(callSuper = true)
-public class ChatDeserializableJson extends ChatCapturingDeserializable
+class ChatNewTag extends ChatNewCapturing
 {
-
     private final @NonNull VersionedComponentSerializer serializer;
 
-    public ChatDeserializableJson(int protocolVersion, @NonNull String chatJson)
+    ChatNewTag(@NonNull TypedTag chatTag, int protocolVersion)
     {
-        this( ChatSerializer.forVersion( protocolVersion ), chatJson );
+        this( chatTag, ChatSerializer.forVersion( protocolVersion ) );
     }
 
-    public ChatDeserializableJson(@NonNull VersionedComponentSerializer serializer, @NonNull String chatJson)
+    ChatNewTag(@NonNull TypedTag chatTag, @NonNull VersionedComponentSerializer serializer)
     {
-        super( Either.left( chatJson ) );
+        super( chatTag );
         this.serializer = serializer;
     }
 
@@ -30,6 +30,6 @@ public class ChatDeserializableJson extends ChatCapturingDeserializable
     @Override
     public BaseComponent deserialize()
     {
-        return serializer.deserialize( original().getLeft() );
+        return serializer.deserialize( TagUtil.toJson( original() ) );
     }
 }
