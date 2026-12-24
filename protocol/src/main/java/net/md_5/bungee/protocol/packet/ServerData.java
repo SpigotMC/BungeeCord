@@ -56,7 +56,7 @@ public class ServerData extends DefinedPacket
     {
         if ( motd != null )
         {
-            if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_19_4 )
+            if ( protocolVersion < ProtocolConstants.MINECRAFT_1_19_4 )
             {
                 buf.writeBoolean( true );
             }
