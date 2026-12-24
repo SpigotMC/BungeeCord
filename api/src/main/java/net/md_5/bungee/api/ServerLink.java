@@ -53,10 +53,7 @@ public final class ServerLink
      *
      * @param label the label to be displayed
      * @param url the URL to be displayed
-     * 
-     * @deprecated internal use only
      */
-    @Deprecated
     public ServerLink(@NonNull BaseComponent label, @NonNull String url)
     {
         this.type = null;
@@ -69,7 +66,10 @@ public final class ServerLink
      *
      * @param label the label to be displayed
      * @param url the URL to be displayed
+     *
+     * @deprecated internal use only
      */
+    @Deprecated
     public ServerLink(@NonNull ChatNew label, @NonNull String url)
     {
         this.type = null;
