@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.protocol.util.ChatNew;
 
 /**
  * Represents a server link which may be sent to the client.
@@ -26,7 +27,7 @@ public final class ServerLink
      *
      * Note: This value is nullable, if null, type is non-null.
      */
-    private final BaseComponent label;
+    private final ChatNew label;
 
     /**
      * The URL that is displayed.
@@ -56,8 +57,26 @@ public final class ServerLink
     public ServerLink(@NonNull BaseComponent label, @NonNull String url)
     {
         this.type = null;
+        this.label = ChatNew.from( label );
+        this.url = url;
+    }
+
+    /**
+     * Creates a link with a label and URL.
+     *
+     * @param label the label to be displayed
+     * @param url the URL to be displayed
+     */
+    public ServerLink(@NonNull ChatNew label, @NonNull String url)
+    {
+        this.type = null;
         this.label = label;
         this.url = url;
+    }
+
+    public @NonNull BaseComponent getLabel()
+    {
+        return label.get();
     }
 
     public enum LinkType
