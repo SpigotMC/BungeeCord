@@ -1271,7 +1271,7 @@ public enum Protocol
             }
             Preconditions.checkArgument( protocolData.packetMap.containsKey( packet ), "Cannot get ID for packet %s in phase %s with direction %s", packet, protocolPhase, direction );
 
-            return protocolData.packetMap.get( packet );
+            return protocolData.packetMap.getInt( packet );
         }
     }
 }

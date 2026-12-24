@@ -8,7 +8,7 @@ import com.google.common.cache.LoadingCache;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ConnectionThrottle
@@ -29,7 +29,7 @@ public class ConnectionThrottle
                 .ticker( ticker )
                 .concurrencyLevel( Runtime.getRuntime().availableProcessors() )
                 .initialCapacity( 100 )
-                .expireAfterWrite( throttleTime, TimeUnit.MILLISECONDS )
+                .expireAfterWrite( Duration.ofMillis( throttleTime ) )
                 .build( new CacheLoader<InetAddress, AtomicInteger>()
                 {
                     @Override
