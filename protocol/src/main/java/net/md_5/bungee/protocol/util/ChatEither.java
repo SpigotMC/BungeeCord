@@ -9,7 +9,7 @@ public interface ChatEither extends Deserializable<Either<String, TypedTag>, Bas
 
     static ChatEither from(BaseComponent component)
     {
-        return ChatEither.from( component );
+        return new ChatEitherComponent( component );
     }
 
     static ChatEither from(String chatJson, int protocolVersion)
