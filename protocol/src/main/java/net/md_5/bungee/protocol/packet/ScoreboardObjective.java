@@ -89,7 +89,8 @@ public class ScoreboardObjective extends DefinedPacket
      * @param serializer the serializer used to convert rich chat data to its string representation
      * @return the string representation of the objective display value
      */
-    public String getValueString(VersionedComponentSerializer serializer) {
+    public String getValueString(VersionedComponentSerializer serializer)
+    {
         return value.getLeftOrCompute( chatEither -> {
             if ( chatEither.hasDeserialized() )
             {
