@@ -91,7 +91,8 @@ public class ScoreboardObjective extends DefinedPacket
      */
     public String getValueString(VersionedComponentSerializer serializer)
     {
-        return value.getLeftOrCompute( chatEither -> {
+        return value.getLeftOrCompute( chatEither ->
+        {
             if ( chatEither.hasDeserialized() )
             {
                 return serializer.toString( chatEither.get() );
