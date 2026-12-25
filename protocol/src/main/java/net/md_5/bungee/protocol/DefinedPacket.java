@@ -31,8 +31,8 @@ import net.md_5.bungee.nbt.type.EndTag;
 import net.md_5.bungee.protocol.data.NumberFormat;
 import net.md_5.bungee.protocol.data.PlayerPublicKey;
 import net.md_5.bungee.protocol.data.Property;
-import net.md_5.bungee.protocol.util.ChatEither;
-import net.md_5.bungee.protocol.util.ChatNew;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
+import net.md_5.bungee.protocol.util.ChatHolderNew;
 import net.md_5.bungee.protocol.util.Either;
 import net.md_5.bungee.protocol.util.TagUtil;
 
@@ -160,24 +160,24 @@ public abstract class DefinedPacket
         return s;
     }
 
-    public static Either<String, ChatEither> readEitherBaseComponent(ByteBuf buf, int protocolVersion, boolean string)
+    public static Either<String, ChatHolderEither> readEitherBaseComponent(ByteBuf buf, int protocolVersion, boolean string)
     {
         return string ? Either.left( readString( buf ) ) : Either.right( readBaseComponent( buf, protocolVersion ) );
     }
 
-    public static ChatEither readBaseComponent(ByteBuf buf, int protocolVersion)
+    public static ChatHolderEither readBaseComponent(ByteBuf buf, int protocolVersion)
     {
         return readBaseComponent( buf, Short.MAX_VALUE, protocolVersion );
     }
 
-    public static ChatEither readBaseComponent(ByteBuf buf, int maxStringLength, int protocolVersion)
+    public static ChatHolderEither readBaseComponent(ByteBuf buf, int maxStringLength, int protocolVersion)
     {
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
         {
-            return ChatEither.from( (TypedTag) readTag( buf, protocolVersion ), protocolVersion );
+            return ChatHolderEither.from( (TypedTag) readTag( buf, protocolVersion ), protocolVersion );
         } else
         {
-            return ChatEither.from( readString( buf, maxStringLength ), protocolVersion );
+            return ChatHolderEither.from( readString( buf, maxStringLength ), protocolVersion );
         }
     }
 
@@ -202,11 +202,11 @@ public abstract class DefinedPacket
         }
     }
 
-    public static ChatNew readNewBaseComponent(ByteBuf buf, int protocolVersion)
+    public static ChatHolderNew readNewBaseComponent(ByteBuf buf, int protocolVersion)
     {
         TypedTag nbt = (TypedTag) readTag( buf, protocolVersion );
 
-        return ChatNew.from( nbt, protocolVersion );
+        return ChatHolderNew.from( nbt, protocolVersion );
     }
 
     public static ComponentStyle readComponentStyle(ByteBuf buf, int protocolVersion)
@@ -217,7 +217,7 @@ public abstract class DefinedPacket
         return ChatSerializer.forVersion( protocolVersion ).deserializeStyle( json );
     }
 
-    public static void writeEitherBaseComponent(Either<String, ChatEither> message, ByteBuf buf, int protocolVersion)
+    public static void writeEitherBaseComponent(Either<String, ChatHolderEither> message, ByteBuf buf, int protocolVersion)
     {
         if ( message.isLeft() )
         {
@@ -228,7 +228,7 @@ public abstract class DefinedPacket
         }
     }
 
-    public static void writeBaseComponent(ChatEither message, ByteBuf buf, int protocolVersion)
+    public static void writeBaseComponent(ChatHolderEither message, ByteBuf buf, int protocolVersion)
     {
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
         {
@@ -288,7 +288,7 @@ public abstract class DefinedPacket
         }
     }
 
-    public static void writeNewBaseComponent(ChatNew message, ByteBuf buf, int protocolVersion)
+    public static void writeNewBaseComponent(ChatHolderNew message, ByteBuf buf, int protocolVersion)
     {
         TypedTag nbt;
         if ( message.hasDeserialized() )

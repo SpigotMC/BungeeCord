@@ -11,7 +11,7 @@ import net.md_5.bungee.protocol.packet.ClearTitles;
 import net.md_5.bungee.protocol.packet.Subtitle;
 import net.md_5.bungee.protocol.packet.Title.Action;
 import net.md_5.bungee.protocol.packet.TitleTimes;
-import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 
 public class BungeeTitle implements Title
 {
@@ -54,7 +54,7 @@ public class BungeeTitle implements Title
             title = new TitlePacketHolder<>( packet, packet );
         }
 
-        title.oldPacket.setText( ChatEither.from( text ) ); // = newPacket
+        title.oldPacket.setText( ChatHolderEither.from( text ) ); // = newPacket
         return this;
     }
 
@@ -72,8 +72,8 @@ public class BungeeTitle implements Title
             subtitle = new TitlePacketHolder<>( new net.md_5.bungee.protocol.packet.Title( Action.SUBTITLE ), new Subtitle() );
         }
 
-        subtitle.oldPacket.setText( ChatEither.from( text ) );
-        subtitle.newPacket.setText( ChatEither.from( text ) );
+        subtitle.oldPacket.setText( ChatHolderEither.from( text ) );
+        subtitle.newPacket.setText( ChatHolderEither.from( text ) );
         return this;
     }
 

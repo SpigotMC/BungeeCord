@@ -8,18 +8,18 @@ import net.md_5.bungee.nbt.TypedTag;
 import net.md_5.bungee.protocol.ChatSerializer;
 
 @ToString
-class ChatNewTag extends ChatNewCapturing
+class ChatHolderEitherTag extends ChatHolderEitherCapturing
 {
     private final @NonNull VersionedComponentSerializer serializer;
 
-    ChatNewTag(@NonNull TypedTag chatTag, int protocolVersion)
+    ChatHolderEitherTag(int protocolVersion, @NonNull TypedTag chatTag)
     {
-        this( chatTag, ChatSerializer.forVersion( protocolVersion ) );
+        this( ChatSerializer.forVersion( protocolVersion ), chatTag );
     }
 
-    ChatNewTag(@NonNull TypedTag chatTag, @NonNull VersionedComponentSerializer serializer)
+    ChatHolderEitherTag(@NonNull VersionedComponentSerializer serializer, @NonNull TypedTag chatTag)
     {
-        super( chatTag );
+        super( Either.right( chatTag ) );
         this.serializer = serializer;
     }
 
@@ -27,6 +27,6 @@ class ChatNewTag extends ChatNewCapturing
     @Override
     public BaseComponent deserialize()
     {
-        return serializer.deserialize( TagUtil.toJson( original() ) );
+        return serializer.deserialize( TagUtil.toJson( original().getRight() ) );
     }
 }

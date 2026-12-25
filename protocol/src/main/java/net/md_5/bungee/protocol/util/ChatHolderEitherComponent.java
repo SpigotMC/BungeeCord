@@ -7,7 +7,7 @@ import net.md_5.bungee.nbt.TypedTag;
 
 @ToString
 @RequiredArgsConstructor
-class ChatEitherComponent implements ChatEither
+class ChatHolderEitherComponent implements ChatHolderEither
 {
     private final BaseComponent value;
 

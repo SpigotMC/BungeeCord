@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 
 @Data
 @NoArgsConstructor
@@ -18,7 +18,7 @@ public class BossBar extends DefinedPacket
 
     private UUID uuid;
     private int action;
-    private ChatEither title;
+    private ChatHolderEither title;
     private float health;
     private int color;
     private int division;

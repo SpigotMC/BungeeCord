@@ -7,7 +7,7 @@ import net.md_5.bungee.nbt.TypedTag;
 
 @ToString
 @RequiredArgsConstructor
-class ChatNewComponent implements ChatNew
+class ChatHolderNewComponent implements ChatHolderNew
 {
     private final BaseComponent value;
 

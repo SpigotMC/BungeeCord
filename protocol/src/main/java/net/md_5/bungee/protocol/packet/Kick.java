@@ -10,7 +10,7 @@ import net.md_5.bungee.protocol.ChatSerializer;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 import net.md_5.bungee.protocol.util.TagUtil;
 
 @Data
@@ -20,14 +20,14 @@ import net.md_5.bungee.protocol.util.TagUtil;
 public class Kick extends DefinedPacket
 {
 
-    private ChatEither message;
+    private ChatHolderEither message;
 
     @Override
     public void read(ByteBuf buf, Protocol protocol, ProtocolConstants.Direction direction, int protocolVersion)
     {
         if ( protocol == Protocol.LOGIN )
         {
-            message = ChatEither.from( readString( buf ), protocolVersion );
+            message = ChatHolderEither.from( readString( buf ), protocolVersion );
         } else
         {
             message = readBaseComponent( buf, protocolVersion );

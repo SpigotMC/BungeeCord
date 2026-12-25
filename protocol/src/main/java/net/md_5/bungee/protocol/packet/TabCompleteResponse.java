@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 
 @Data
 @NoArgsConstructor
@@ -52,7 +52,7 @@ public class TabCompleteResponse extends DefinedPacket
             for ( int i = 0; i < cnt; i++ )
             {
                 String match = readString( buf );
-                ChatEither tooltip = buf.readBoolean() ? readBaseComponent( buf, protocolVersion ) : null;
+                ChatHolderEither tooltip = buf.readBoolean() ? readBaseComponent( buf, protocolVersion ) : null;
 
                 matches.add( new Suggestion( range, match, ( tooltip != null ) ? new ComponentMessage( tooltip ) : null ) );
             }
@@ -99,7 +99,7 @@ public class TabCompleteResponse extends DefinedPacket
     private static class ComponentMessage implements Message
     {
 
-        private final ChatEither component;
+        private final ChatHolderEither component;
 
         @Override
         public String getString()

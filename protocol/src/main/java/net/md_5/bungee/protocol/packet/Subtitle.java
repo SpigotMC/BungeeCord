@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
-import net.md_5.bungee.protocol.util.ChatEither;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 
 @Data
 @NoArgsConstructor
@@ -15,7 +15,7 @@ import net.md_5.bungee.protocol.util.ChatEither;
 public class Subtitle extends DefinedPacket
 {
 
-    private ChatEither text;
+    private ChatHolderEither text;
 
     @Override
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)

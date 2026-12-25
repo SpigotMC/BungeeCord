@@ -8,7 +8,7 @@ import net.md_5.bungee.nbt.TypedTag;
 
 @ToString
 @RequiredArgsConstructor
-abstract class ChatNewCapturing implements ChatNew
+abstract class ChatHolderNewCapturing implements ChatHolderNew
 {
     @NonNull
     private final TypedTag original;

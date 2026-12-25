@@ -8,7 +8,7 @@ import net.md_5.bungee.nbt.TypedTag;
 
 @ToString
 @RequiredArgsConstructor
-abstract class ChatEitherCapturing implements ChatEither
+abstract class ChatHolderEitherCapturing implements ChatHolderEither
 {
     @NonNull
     private final Either<String, TypedTag> original;
