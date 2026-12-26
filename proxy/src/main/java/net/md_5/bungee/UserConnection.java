@@ -3,12 +3,14 @@ package net.md_5.bungee;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableMap;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelOption;
 import io.netty.util.internal.PlatformDependent;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
@@ -30,6 +32,7 @@ import lombok.Setter;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.ProxyServer;
+import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.ServerConnectRequest;
 import net.md_5.bungee.api.ServerLink;
 import net.md_5.bungee.api.SkinConfiguration;
@@ -44,6 +47,7 @@ import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.score.Scoreboard;
 import net.md_5.bungee.chat.VersionedComponentSerializer;
 import net.md_5.bungee.connection.InitialHandler;
+import net.md_5.bungee.connection.pack.ResourcePackHandler;
 import net.md_5.bungee.entitymap.EntityMap;
 import net.md_5.bungee.forge.ForgeClientHandler;
 import net.md_5.bungee.forge.ForgeConstants;
@@ -62,6 +66,7 @@ import net.md_5.bungee.protocol.packet.ClientSettings;
 import net.md_5.bungee.protocol.packet.Kick;
 import net.md_5.bungee.protocol.packet.PlayerListHeaderFooter;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.ResourcePackRemove;
 import net.md_5.bungee.protocol.packet.ServerLinks;
 import net.md_5.bungee.protocol.packet.SetCompression;
 import net.md_5.bungee.protocol.packet.ShowDialog;
@@ -145,6 +150,9 @@ public final class UserConnection implements ProxiedPlayer
     private final Scoreboard serverSentScoreboard = new Scoreboard();
     @Getter
     private final Collection<UUID> sentBossBars = new HashSet<>();
+    @Getter
+    @Setter
+    private ResourcePackHandler resourcePackHandler;
     @Getter
     @Setter
     private String lastCommandTabbed;
@@ -825,6 +833,92 @@ public final class UserConnection implements ProxiedPlayer
     public Scoreboard getScoreboard()
     {
         return serverSentScoreboard;
+    }
+
+    @Override
+    public void offerResourcePack(ResourcePackInfo info)
+    {
+        Preconditions.checkArgument( info != null, "info" );
+        // best effort when called off the event loop: reads the latest published snapshot
+        Preconditions.checkState( !resourcePackHandler.hasPackAppliedByHash( info.getHash() ), "Resource pack already applied" );
+        // the handler is confined to the event loop
+        ch.scheduleIfNecessary( () -> resourcePackHandler.queueResourcePack( info, null ) );
+    }
+
+    public CompletableFuture<Void> queueConfiguredResourcePack() // the bungee configured resource pack
+    {
+        String url = bungee.getConfig().getResourcePack();
+        if ( url == null || url.isEmpty() )
+        {
+            return CompletableFuture.completedFuture( null );
+        }
+        String hashString = bungee.getConfig().getResourcePackHash();
+        // validated when loading the config
+        byte[] hash = ( hashString == null || hashString.isEmpty() ) ? null : ByteBufUtil.decodeHexDump( hashString );
+        if ( resourcePackHandler.hasPackAppliedByHash( hash ) )
+        {
+            return CompletableFuture.completedFuture( null );
+        }
+        // stable id, same as vanilla does for the server.properties pack
+        UUID id = UUID.nameUUIDFromBytes( url.getBytes( StandardCharsets.UTF_8 ) );
+        ResourcePackInfo info = new ResourcePackInfo( id, url, bungee.getConfig().getResourcePackPromptMessage(), bungee.getConfig().isResourcePackForced(), hash );
+        return resourcePackHandler.queueResourcePack( info, null );
+    }
+
+    @Override
+    public Collection<ResourcePackInfo> getAppliedResourcePacks()
+    {
+        // already an immutable snapshot
+        return resourcePackHandler.getAppliedResourcePacks();
+    }
+
+    @Override
+    public boolean hasResourcePack()
+    {
+        return !resourcePackHandler.getAppliedResourcePacks().isEmpty();
+    }
+
+    @Override
+    public Collection<ResourcePackInfo> getPendingResourcePacks()
+    {
+        // already an immutable snapshot
+        return resourcePackHandler.getPendingResourcePacks();
+    }
+
+    @Override
+    public void removeResourcePack(UUID id)
+    {
+        Preconditions.checkArgument( id != null, "id" );
+        Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove a resource pack on <1.20.3" );
+        ch.scheduleIfNecessary( () ->
+        {
+            if ( this.resourcePackHandler.removeResourcePack( id ) )
+            {
+                unsafe().sendPacketQueued( new ResourcePackRemove( id ) );
+            }
+        } );
+    }
+
+    @Override
+    public void removeResourcePacks(UUID... ids)
+    {
+        Preconditions.checkArgument( ids != null, "ids" );
+        Preconditions.checkArgument( ids.length > 0, "Cannot remove resource packs without ids!" );
+        for ( UUID id : ids )
+        {
+            this.removeResourcePack( id );
+        }
+    }
+
+    @Override
+    public void clearResourcePacks()
+    {
+        Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_3, "Cannot remove resource packs on <1.20.3" );
+        ch.scheduleIfNecessary( () ->
+        {
+            this.resourcePackHandler.clearAppliedPacks();
+            unsafe().sendPacketQueued( new ResourcePackRemove() );
+        } );
     }
 
     @Override

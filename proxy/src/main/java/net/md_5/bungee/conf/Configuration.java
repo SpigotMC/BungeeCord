@@ -5,14 +5,19 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import lombok.Getter;
+import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.Favicon;
 import net.md_5.bungee.api.ProxyConfig;
 import net.md_5.bungee.api.ProxyServer;
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.config.ConfigurationAdapter;
 import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.config.ServerInfo;
@@ -26,6 +31,7 @@ import net.md_5.bungee.util.CaseInsensitiveSet;
 public class Configuration implements ProxyConfig
 {
 
+    private static final Pattern SHA1_HEX = Pattern.compile( "^[0-9a-f]{40}$" );
     /**
      * Time before users are disconnected due to no network activity.
      */
@@ -54,6 +60,10 @@ public class Configuration implements ProxyConfig
      * Whether we log proxy commands to the proxy log
      */
     private boolean logCommands;
+    private String resourcePack = "";
+    private String resourcePackHash = "";
+    private boolean resourcePackForced = false;
+    private BaseComponent resourcePackPromptMessage;
     private boolean logPings = true;
     private int remotePingCache = -1;
     private int playerLimit = -1;
@@ -104,12 +114,31 @@ public class Configuration implements ProxyConfig
         ipForward = adapter.getBoolean( "ip_forward", ipForward );
         compressionThreshold = adapter.getInt( "network_compression_threshold", compressionThreshold );
         preventProxyConnections = adapter.getBoolean( "prevent_proxy_connections", preventProxyConnections );
+        resourcePack = adapter.getString( "resource_pack", resourcePack );
+        String rpHash = adapter.getString( "resource_pack_sha1", resourcePackHash );
+        resourcePackHash = ( rpHash == null ) ? "" : rpHash.trim().toLowerCase( Locale.ROOT );
+        if ( !resourcePackHash.isEmpty() && !SHA1_HEX.matcher( resourcePackHash ).matches() )
+        {
+            ProxyServer.getInstance().getLogger().log( Level.WARNING, "resource_pack_sha1 is not a valid SHA-1 hex string, ignoring it: {0}", resourcePackHash );
+            resourcePackHash = "";
+        }
+        resourcePackForced = adapter.getBoolean( "resource_pack_forced", resourcePackForced );
         forgeSupport = adapter.getBoolean( "forge_support", forgeSupport );
         rejectTransfers = adapter.getBoolean( "reject_transfers", rejectTransfers );
         maxPacketsPerSecond = adapter.getInt( "max_packets_per_second", maxPacketsPerSecond );
         maxPacketDataPerSecond = adapter.getInt( "max_packets_data_per_second", maxPacketDataPerSecond );
 
         disabledCommands = new CaseInsensitiveSet( (Collection<String>) adapter.getList( "disabled_commands", Arrays.asList( "disabledcommandhere" ) ) );
+
+        String rpPromptMessage = adapter.getString( "resource_pack_prompt_message", "" );
+        if ( rpPromptMessage != null && !rpPromptMessage.isEmpty() )
+        {
+            resourcePackPromptMessage = TextComponent.fromLegacy( ChatColor.translateAlternateColorCodes( '&', rpPromptMessage ) );
+        } else
+        {
+            // do not keep a removed message across reloads
+            resourcePackPromptMessage = null;
+        }
 
         Preconditions.checkArgument( listeners != null && !listeners.isEmpty(), "No listeners defined." );
 

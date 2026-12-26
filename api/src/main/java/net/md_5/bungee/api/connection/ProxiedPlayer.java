@@ -1,5 +1,6 @@
 package net.md_5.bungee.api.connection;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.CommandSender;
+import net.md_5.bungee.api.ResourcePackInfo;
 import net.md_5.bungee.api.ServerConnectRequest;
 import net.md_5.bungee.api.ServerLink;
 import net.md_5.bungee.api.SkinConfiguration;
@@ -294,6 +296,55 @@ public interface ProxiedPlayer extends Connection, CommandSender
      * @see Title
      */
     void sendTitle(Title title);
+
+    /**
+     * Sends a new resource pack offer to the player. To view the status of the offered resource pack, you can listen
+     * to {@link net.md_5.bungee.api.event.PlayerResourcePackStatusEvent}.
+     *
+     * @param info the resource pack offer to send.
+     */
+    void offerResourcePack(ResourcePackInfo info);
+
+    /**
+     * Returns an immutable copy of the applied {@link ResourcePackInfo resource packs} for this player.
+     *
+     * @return applied packs
+     */
+    Collection<ResourcePackInfo> getAppliedResourcePacks();
+
+    /**
+     * Returns if the client has a successfully loaded resource
+     * pack.
+     *
+     * @return true if it has resource pack
+     */
+    boolean hasResourcePack();
+
+    /**
+     * Returns an immutable copy of the pending {@link ResourcePackInfo resource packs} for this player.
+     *
+     * @return pending packs
+     */
+    Collection<ResourcePackInfo> getPendingResourcePacks();
+
+    /**
+     * Clear resource packs with the provided id if they are present. Works on 1.20.3+ only.
+     *
+     * @param id resource pack id
+     */
+    void removeResourcePack(UUID id);
+
+    /**
+     * Clear resource packs of the provided ids if they are present. Works on 1.20.3+ only.
+     *
+     * @param ids resource pack ids
+     */
+    void removeResourcePacks(UUID... ids);
+
+    /**
+     * Clear all the resource packs this client has. Works on 1.20.3+ only.
+     */
+    void clearResourcePacks();
 
     /**
      * Gets whether this player is using a FML client.
