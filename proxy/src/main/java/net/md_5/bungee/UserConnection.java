@@ -69,6 +69,8 @@ import net.md_5.bungee.protocol.packet.ShowDialogDirect;
 import net.md_5.bungee.protocol.packet.StoreCookie;
 import net.md_5.bungee.protocol.packet.SystemChat;
 import net.md_5.bungee.protocol.packet.Transfer;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
+import net.md_5.bungee.protocol.util.ChatHolderNew;
 import net.md_5.bungee.protocol.util.Either;
 import net.md_5.bungee.tab.ServerUnique;
 import net.md_5.bungee.tab.TabList;
@@ -474,7 +476,7 @@ public final class UserConnection implements ProxiedPlayer
                 getName(), BaseComponent.toLegacyText( reason )
             } );
 
-            ch.close( new Kick( reason ) );
+            ch.close( new Kick( ChatHolderEither.from( reason ) ) );
 
             if ( server != null )
             {
@@ -561,7 +563,7 @@ public final class UserConnection implements ProxiedPlayer
             {
                 net.md_5.bungee.protocol.packet.Title title = new net.md_5.bungee.protocol.packet.Title();
                 title.setAction( net.md_5.bungee.protocol.packet.Title.Action.ACTIONBAR );
-                title.setText( message );
+                title.setText( ChatHolderEither.from( message ) );
                 sendPacketQueued( title );
                 return;
             }
@@ -575,7 +577,7 @@ public final class UserConnection implements ProxiedPlayer
                 position = ChatMessageType.SYSTEM;
             }
 
-            sendPacketQueued( new SystemChat( message, position.ordinal() ) );
+            sendPacketQueued( new SystemChat( ChatHolderEither.from( message ), position.ordinal() ) );
         } else
         {
             sendPacketQueued( new Chat( chatSerializer.toString( message ), (byte) position.ordinal(), sender ) );
@@ -767,8 +769,8 @@ public final class UserConnection implements ProxiedPlayer
         footer = ChatComponentTransformer.getInstance().transform( this, true, footer );
 
         sendPacketQueued( new PlayerListHeaderFooter(
-                header,
-                footer
+                ChatHolderEither.from( header ),
+                ChatHolderEither.from( footer )
         ) );
     }
 
@@ -891,7 +893,7 @@ public final class UserConnection implements ProxiedPlayer
         Preconditions.checkState( getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_21, "Server links are only supported in 1.21 and above" );
 
         ServerLinks.Link[] links = serverLinks.stream()
-                .map( link -> new ServerLinks.Link( link.getType() != null ? Either.left( link.getType().ordinal() ) : Either.right( link.getLabel() ), link.getUrl() ) )
+                .map( link -> new ServerLinks.Link( link.getType() != null ? Either.left( link.getType().ordinal() ) : Either.right( ChatHolderNew.from( link.getLabel() ) ), link.getUrl() ) )
                 .toArray( ServerLinks.Link[]::new );
 
         unsafe.sendPacket( new ServerLinks( links ) );
