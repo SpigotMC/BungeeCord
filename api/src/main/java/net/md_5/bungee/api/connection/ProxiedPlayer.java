@@ -55,6 +55,16 @@ public interface ProxiedPlayer extends Connection, CommandSender
     }
 
     /**
+     * Represents the player's particle status settings.
+     */
+    enum ParticleStatus
+    {
+        ALL,
+        DECREASED,
+        MINIMAL
+    }
+
+    /**
      * Gets this player's display name.
      *
      * @return the players current display name
@@ -264,6 +274,31 @@ public interface ProxiedPlayer extends Connection, CommandSender
      * @return main hand setting
      */
     MainHand getMainHand();
+
+    /**
+     * Get this player's particle status setting.
+     *
+     * @return particle status setting, or {@link ParticleStatus#ALL} if
+     * unsupported by the client (before 1.21.2) or not yet known
+     */
+    ParticleStatus getParticleStatus();
+
+    /**
+     * Gets if this player has allowed server listing.
+     *
+     * @return <code>true</code> if server listing is allowed or the client
+     * does not support this setting (before 1.18), <code>false</code>
+     * if disallowed or not yet known
+     */
+    boolean hasAllowedServerListing();
+
+    /**
+     * Gets if this player has enabled text filtering.
+     *
+     * @return <code>true</code> if text filtering is enabled, <code>false</code>
+     * if it is disabled, unsupported by the client (before 1.17) or not yet known
+     */
+    boolean hasTextFilteringEnabled();
 
     /**
      * Set the header and footer displayed in the tab player list.
