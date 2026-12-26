@@ -2,10 +2,14 @@ package net.md_5.bungee.api;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.awt.Color;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 public class ChatColorTest
 {
+
+    private static final int R_VALUES_PER_TASK = 1;
+    private static final int R_BATCH_COUNT = 256 / R_VALUES_PER_TASK;
 
     /**
      * Find the highest distance at which the distance of a color to a color of {@linkplain ChatColor#COLORS} can be,
@@ -30,59 +34,51 @@ public class ChatColorTest
             green[ i ] = color.getGreen();
             blue[ i ] = color.getBlue();
         }
-        int minDistSq = Integer.MAX_VALUE;
-        // Iterate over all colors
-        for ( int r = 0; r < 256; r++ )
+        int minDistSq = IntStream.range( 0, R_BATCH_COUNT ).parallel().map( batch ->
         {
-            for ( int g = 0; g < 256; g++ )
+            int batchMinDistSq = Integer.MAX_VALUE;
+            int firstRed = batch * R_VALUES_PER_TASK;
+            for ( int offset = 0; offset < R_VALUES_PER_TASK; offset++ )
             {
-                for ( int b = 0; b < 256; b++ )
+                int r = firstRed + offset;
+                for ( int g = 0; g < 256; g++ )
                 {
-                    // Find the closest color
-                    int closestDistSq = Integer.MAX_VALUE;
-                    int closestIndex = -1;
-                    for ( int i = 0; i < length; i++ )
+                    for ( int b = 0; b < 256; b++ )
                     {
-                        int dr = r - red[i];
-                        int dg = g - green[i];
-                        int db = b - blue[i];
-                        int distSq = dr * dr + dg * dg + db * db;
-                        if ( distSq < closestDistSq )
+                        int closestDistSq = Integer.MAX_VALUE;
+                        int closestIndex = -1;
+                        for ( int i = 0; i < length; i++ )
                         {
-                            closestDistSq = distSq;
-                            closestIndex = i;
+                            int dr = r - red[i];
+                            int dg = g - green[i];
+                            int db = b - blue[i];
+                            int distSq = dr * dr + dg * dg + db * db;
+                            if ( distSq < closestDistSq )
+                            {
+                                closestDistSq = distSq;
+                                closestIndex = i;
+                            }
                         }
-                    }
-                    // Find second-closest color, ignore same-distance colors
-                    int secondClosestDistSq = Integer.MAX_VALUE;
-                    //int secondClosestIndex = -1;
-                    for ( int i = 0; i < length; i++ )
-                    {
-                        if ( i == closestIndex ) continue;
+                        int secondClosestDistSq = Integer.MAX_VALUE;
+                        for ( int i = 0; i < length; i++ )
+                        {
+                            if ( i == closestIndex ) continue;
 
-                        int dr = r - red[ i ];
-                        int dg = g - green[ i ];
-                        int db = b - blue[ i ];
-                        int distSq = dr * dr + dg * dg + db * db;
-                        if ( distSq < secondClosestDistSq && distSq > closestDistSq )
-                        {
-                            secondClosestDistSq = distSq;
-                            //secondClosestIndex = i;
+                            int dr = r - red[ i ];
+                            int dg = g - green[ i ];
+                            int db = b - blue[ i ];
+                            int distSq = dr * dr + dg * dg + db * db;
+                            if ( distSq < secondClosestDistSq && distSq > closestDistSq )
+                            {
+                                secondClosestDistSq = distSq;
+                            }
                         }
-                    }
-                    // If true, this color is the furthest away from its closest color
-                    // while still being closer (or as close as) to it than any other color
-                    if ( secondClosestDistSq < minDistSq )
-                    {
-                        minDistSq = secondClosestDistSq;
-                        //System.out.println( "New max non-offending distance-sq: " + ( minDistSq - 1) + " at color "
-                        //        + r + "," + g + "," + b + " with closest color " + ChatColor.COLORS[ closestIndex ]
-                        //        + " with distance-sq " + closestDistSq + " and second closest color "
-                        //        + ChatColor.COLORS[ secondClosestIndex ] + " at distance-sq " + secondClosestDistSq );
+                        batchMinDistSq = Math.min( batchMinDistSq, secondClosestDistSq );
                     }
                 }
             }
-        }
+            return batchMinDistSq;
+        } ).min().orElseThrow();
         // minDistSq is the distance-sq to the second-closest color, so that is
         // the smallest possibly offending distance-sq. So just subtract 1 to
         // get highest non-offending distance-sq
@@ -98,44 +94,49 @@ public class ChatColorTest
     @Test
     public void testClosestDefaultColor()
     {
-        for ( int r = 0; r < 256; r += 1 )
+        IntStream.range( 0, R_BATCH_COUNT ).parallel().forEach( batch ->
         {
-            for ( int g = 0; g < 256; g += 1 )
+            int firstRed = batch * R_VALUES_PER_TASK;
+            for ( int offset = 0; offset < R_VALUES_PER_TASK; offset++ )
             {
-                for ( int b = 0; b < 256; b += 1 )
+                int r = firstRed + offset;
+                for ( int g = 0; g < 256; g++ )
                 {
-                    Color color = new Color( r, g, b );
-                    ChatColor closest = ChatColor.closestDefaultColor( color );
-                    Color closestColor = closest.getColor();
-                    int dr = r - closestColor.getRed();
-                    int dg = g - closestColor.getGreen();
-                    int db = b - closestColor.getBlue();
-                    int distSq = dr * dr + dg * dg + db * db;
+                    for ( int b = 0; b < 256; b++ )
+                    {
+                        Color color = new Color( r, g, b );
+                        ChatColor closest = ChatColor.closestDefaultColor( color );
+                        Color closestColor = closest.getColor();
+                        int dr = r - closestColor.getRed();
+                        int dg = g - closestColor.getGreen();
+                        int db = b - closestColor.getBlue();
+                        int distSq = dr * dr + dg * dg + db * db;
 
-                    // Check result correct, by ensuring that no other color is closer
-                    ChatColor closestChk = null;
-                    int closestDistSqChk = Integer.MAX_VALUE;
-                    for ( ChatColor chatColor : ChatColor.COLORS )
-                    {
-                        Color c = chatColor.getColor();
-                        int drChk = r - c.getRed();
-                        int dgChk = g - c.getGreen();
-                        int dbChk = b - c.getBlue();
-                        int distSqChk = drChk * drChk + dgChk * dgChk + dbChk * dbChk;
-                        if ( distSqChk < closestDistSqChk )
+                        // Check result correct, by ensuring that no other color is closer
+                        ChatColor closestChk = null;
+                        int closestDistSqChk = Integer.MAX_VALUE;
+                        for ( ChatColor chatColor : ChatColor.COLORS )
                         {
-                            closestDistSqChk = distSqChk;
-                            closestChk = chatColor;
+                            Color c = chatColor.getColor();
+                            int drChk = r - c.getRed();
+                            int dgChk = g - c.getGreen();
+                            int dbChk = b - c.getBlue();
+                            int distSqChk = drChk * drChk + dgChk * dgChk + dbChk * dbChk;
+                            if ( distSqChk < closestDistSqChk )
+                            {
+                                closestDistSqChk = distSqChk;
+                                closestChk = chatColor;
+                            }
                         }
-                    }
-                    // not using assertEquals for performance reasons (string concat)
-                    if ( !closest.equals( closestChk ) )
-                    {
-                        fail( "Color " + color + " has closest color " + closest + " with distance " + distSq
-                                + ", but found " + closestChk + " with distance " + closestDistSqChk + " instead" );
+                        // not using assertEquals for performance reasons (string concat)
+                        if ( !closest.equals( closestChk ) )
+                        {
+                            fail( "Color " + color + " has closest color " + closest + " with distance " + distSq
+                                    + ", but found " + closestChk + " with distance " + closestDistSqChk + " instead" );
+                        }
                     }
                 }
             }
-        }
+        } );
     }
 }
