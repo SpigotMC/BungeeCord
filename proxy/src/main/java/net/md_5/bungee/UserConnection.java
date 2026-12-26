@@ -742,6 +742,33 @@ public final class UserConnection implements ProxiedPlayer
     }
 
     @Override
+    public ProxiedPlayer.ParticleStatus getParticleStatus()
+    {
+        if ( settings == null || settings.getParticleStatus() == null )
+        {
+            return ProxiedPlayer.ParticleStatus.ALL;
+        }
+
+        return ProxiedPlayer.ParticleStatus.values()[settings.getParticleStatus().ordinal()];
+    }
+
+    @Override
+    public boolean hasAllowedServerListing()
+    {
+        if ( getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_18 )
+        {
+            return true;
+        }
+        return settings != null && settings.isAllowServerListing();
+    }
+
+    @Override
+    public boolean hasTextFilteringEnabled()
+    {
+        return settings != null && settings.isTextFilteringEnabled();
+    }
+
+    @Override
     public boolean isForgeUser()
     {
         return forgeClientHandler.isForgeUser();

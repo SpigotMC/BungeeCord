@@ -23,7 +23,7 @@ public class ClientSettings extends DefinedPacket
     private byte difficulty;
     private byte skinParts;
     private int mainHand;
-    private boolean disableTextFiltering;
+    private boolean textFilteringEnabled;
     private boolean allowServerListing;
     private ParticleStatus particleStatus;
 
@@ -41,7 +41,7 @@ public class ClientSettings extends DefinedPacket
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_17 )
         {
-            disableTextFiltering = buf.readBoolean();
+            textFilteringEnabled = buf.readBoolean();
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_18 )
         {
@@ -73,7 +73,7 @@ public class ClientSettings extends DefinedPacket
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_17 )
         {
-            buf.writeBoolean( disableTextFiltering );
+            buf.writeBoolean( textFilteringEnabled );
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_18 )
         {
