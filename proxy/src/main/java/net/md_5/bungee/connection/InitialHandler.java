@@ -11,10 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +47,7 @@ import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.PendingConnection;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 import net.md_5.bungee.api.event.LoginEvent;
 import net.md_5.bungee.api.event.PlayerHandshakeEvent;
 import net.md_5.bungee.api.event.PostLoginEvent;
@@ -62,6 +67,7 @@ import net.md_5.bungee.protocol.PacketWrapper;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.PlayerPublicKey;
+import net.md_5.bungee.protocol.data.Property;
 import net.md_5.bungee.protocol.packet.ApplyOptions;
 import net.md_5.bungee.protocol.packet.CookieRequest;
 import net.md_5.bungee.protocol.packet.CookieResponse;
@@ -950,6 +956,98 @@ public class InitialHandler extends PacketHandler implements PendingConnection
             unsafe.sendPacket( new LoginPayloadRequest( id, channel, data ) );
         } );
         return future;
+    }
+
+    @Override
+    public Collection<ProfileProperty> getProfileProperties()
+    {
+        if ( checkProfile() )
+        {
+            return Collections.emptyList();
+        }
+
+        return Arrays.stream( this.loginProfile.getProperties() )
+                .map( protocol -> new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) )
+                .toList();
+    }
+
+    @Override
+    public void setProfileProperties(Collection<ProfileProperty> properties)
+    {
+        Preconditions.checkArgument( properties != null, "properties" );
+
+        if ( properties.isEmpty() && !checkProfile() )
+        {
+            // fast set to null
+            this.loginProfile.setProperties( null );
+            return;
+        }
+
+        Property[] protocolProperties = new Property[ properties.size() ];
+        int idx = 0;
+        for ( ProfileProperty api : properties )
+        {
+            if ( api != null && api.getName() != null && api.getValue() != null )
+            {
+                protocolProperties[idx] = new Property( api.getName(), api.getValue(), api.getSignature() );
+                idx++;
+            }
+        }
+
+        if ( this.loginProfile == null )
+        {
+            this.loginProfile = new LoginResult( getUUID(), getName(), protocolProperties );
+        } else
+        {
+            this.loginProfile.setProperties( protocolProperties );
+        }
+    }
+
+    private boolean checkProfile()
+    {
+        return this.loginProfile == null || this.loginProfile.getProperties() == null || this.loginProfile.getProperties().length == 0;
+    }
+
+    @Override
+    public Optional<ProfileProperty> getProfileProperty(String propertyName)
+    {
+        Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
+
+        if ( this.checkProfile() )
+        {
+            return Optional.empty();
+        }
+
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( protocol.getName().equals( propertyName ) )
+            {
+                return Optional.of( new ProfileProperty( protocol.getName(), protocol.getValue(), protocol.getSignature() ) );
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    @Override
+    public boolean hasProfileProperty(String propertyName)
+    {
+        Preconditions.checkArgument( propertyName != null && !propertyName.isEmpty(), "propertyName" );
+
+        if ( this.checkProfile() )
+        {
+            return false;
+        }
+
+        for ( Property protocol : this.loginProfile.getProperties() )
+        {
+            if ( protocol.getName().equals( propertyName ) )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // this method is used for event execution

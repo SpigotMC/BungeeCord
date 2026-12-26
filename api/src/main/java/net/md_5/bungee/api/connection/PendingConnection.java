@@ -1,9 +1,12 @@
 package net.md_5.bungee.api.connection;
 
 import java.net.InetSocketAddress;
+import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.md_5.bungee.api.config.ListenerInfo;
+import net.md_5.bungee.api.connection.profile.ProfileProperty;
 
 /**
  * Represents a user attempting to log into the proxy.
@@ -123,4 +126,42 @@ public interface PendingConnection extends Connection
      * 1.13
      */
     CompletableFuture<byte[]> sendData(String channel, byte[] data);
+
+    /**
+     * Returns an immutable copy of the profile properties this connection has.
+     *
+     * @return profile properties
+     */
+    Collection<ProfileProperty> getProfileProperties();
+
+    /**
+     * Set new profile properties for this connection.
+     *
+     * Changes apply immediately if the connection is <i>initial</i> to the
+     * proxy (e.g. setting them in
+     * {@link net.md_5.bungee.api.event.PreLoginEvent} or
+     * {@link net.md_5.bungee.api.event.LoginEvent}), otherwise they apply when
+     * the client switches servers.
+     *
+     * @param properties the profile properties to set
+     */
+    void setProfileProperties(Collection<ProfileProperty> properties);
+
+    /**
+     * Returns a {@link Optional} which may be fulfilled with a profile property
+     * if a property with the given name is present.
+     *
+     * @param propertyName the name of the profile property to get
+     * @return optional with a profile property if present, empty one otherwise
+     */
+    Optional<ProfileProperty> getProfileProperty(String propertyName);
+
+    /**
+     * Check whether the given profile property name has an associated profile
+     * property for this connection.
+     *
+     * @param propertyName property name to check
+     * @return <code>true</code> if present, <code>false</code> otherwise.
+     */
+    boolean hasProfileProperty(String propertyName);
 }
