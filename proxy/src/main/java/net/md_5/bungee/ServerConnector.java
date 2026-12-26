@@ -25,6 +25,7 @@ import net.md_5.bungee.api.score.Objective;
 import net.md_5.bungee.api.score.Score;
 import net.md_5.bungee.api.score.Scoreboard;
 import net.md_5.bungee.api.score.Team;
+import net.md_5.bungee.bossbar.BossBarHandle;
 import net.md_5.bungee.connection.CancelSendSignal;
 import net.md_5.bungee.connection.DownstreamBridge;
 import net.md_5.bungee.connection.LoginResult;
@@ -329,7 +330,7 @@ public class ServerConnector extends PacketHandler
                 for ( UUID bossbar : user.getSentBossBars() )
                 {
                     // Send remove bossbar packet
-                    user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, 1 ) );
+                    user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, net.md_5.bungee.protocol.packet.BossBar.Action.REMOVE ) );
                 }
                 user.getSentBossBars().clear();
 
@@ -380,7 +381,7 @@ public class ServerConnector extends PacketHandler
             for ( UUID bossbar : user.getSentBossBars() )
             {
                 // Send remove bossbar packet
-                user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, 1 ) );
+                user.unsafe().sendPacket( new net.md_5.bungee.protocol.packet.BossBar( bossbar, net.md_5.bungee.protocol.packet.BossBar.Action.REMOVE ) );
             }
             user.getSentBossBars().clear();
 
@@ -408,6 +409,8 @@ public class ServerConnector extends PacketHandler
             }
             user.setDimension( login.getDimension() );
         }
+
+        user.getBungeeBossBarHandles().forEach( BossBarHandle::onServerConnected );
     }
 
     private void cutThrough(ServerConnection server)
@@ -461,6 +464,8 @@ public class ServerConnector extends PacketHandler
         user.getPendingConnects().remove( target );
         user.setServerJoinQueue( null );
         user.setDimensionChange( false );
+        user.getBungeeBossBarHandles().forEach( BossBarHandle::onServerSwitch );
+
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
         user.setServer( server );
