@@ -52,8 +52,8 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
 
     private void execute(Runnable task)
     {
-        // always enqueue, even when already on the event loop, so that API
-        // calls are applied in the order they were made
+        // always enqueue, even when already on the event loop, so that adds and
+        // removes are applied in the order they were made
         player.getCh().getHandle().eventLoop().execute( task );
     }
 
@@ -93,6 +93,14 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
 
     final void scheduleUpdate()
     {
+        // if the client already has the bar, its add was processed and the update can be sent right away
+        // otherwise enqueue, so that the bar can't be sent ahead of a pending remove or the login packet
+        if ( player.getCh().getHandle().eventLoop().inEventLoop() && lastSendMeta != null )
+        {
+            trySend();
+            return;
+        }
+
         if ( updateScheduled.compareAndSet( false, true ) )
         {
             execute( () ->
@@ -165,8 +173,11 @@ public abstract sealed class BossBarHandle permits LegacyBossBarHandle, ModernBo
         // shall respect isVisible
         if ( !current.visible() )
         {
-            player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
-            lastSendMeta = null;
+            if ( lastSendMeta != null )
+            {
+                player.unsafe().sendPacket( bungeeBossBar.getRemovePacket() );
+                lastSendMeta = null;
+            }
             return;
         }
 

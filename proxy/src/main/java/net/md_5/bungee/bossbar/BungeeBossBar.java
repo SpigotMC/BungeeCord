@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
-import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
 import net.md_5.bungee.UserConnection;
@@ -24,7 +23,6 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.BossBar;
 
 @ToString
-@EqualsAndHashCode
 public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
 {
     @Getter
@@ -53,7 +51,7 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     @Override
     public boolean canBeAdded(ProxiedPlayer player)
     {
-        return player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_9 || !player.isConnected();
+        return player.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_9 && player.isConnected();
     }
 
     @Override
@@ -66,11 +64,16 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
             return false;
         }
         BossBarHandle handle = BossBarHandle.forPlayer( connection, this );
-        if ( this.players.putIfAbsent( connection, handle ) != null )
+        // schedule under the map's lock, so the tasks of concurrent add and
+        // remove calls are queued in the same order as the map was changed
+        synchronized ( this.players )
         {
-            return false;
+            if ( this.players.putIfAbsent( connection, handle ) != null )
+            {
+                return false;
+            }
+            handle.scheduleAdd();
         }
-        handle.scheduleAdd();
         return true;
     }
 
@@ -88,12 +91,16 @@ public class BungeeBossBar implements net.md_5.bungee.api.boss.BossBar
     public boolean removePlayer(ProxiedPlayer player)
     {
         Preconditions.checkArgument( player != null, "player" );
-        BossBarHandle handle = this.players.remove( (UserConnection) player );
-        if ( handle == null )
+        // see addPlayer
+        synchronized ( this.players )
         {
-            return false;
+            BossBarHandle handle = this.players.remove( (UserConnection) player );
+            if ( handle == null )
+            {
+                return false;
+            }
+            handle.scheduleRemove();
         }
-        handle.scheduleRemove();
         return true;
     }
 
