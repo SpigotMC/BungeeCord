@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.md_5.bungee.api.Callback;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.CommandSender;
@@ -31,11 +32,12 @@ public class CommandSend extends Command implements TabExecutor
 
         private final Map<ServerConnectRequest.Result, List<String>> results = new HashMap<>();
         private final CommandSender sender;
-        private int count = 0;
+        private final AtomicInteger remaining;
 
-        public SendCallback(CommandSender sender)
+        public SendCallback(CommandSender sender, int count)
         {
             this.sender = sender;
+            this.remaining = new AtomicInteger( count );
             for ( ServerConnectRequest.Result result : ServerConnectRequest.Result.values() )
             {
                 results.put( result, Collections.synchronizedList( new ArrayList<>() ) );
@@ -44,7 +46,7 @@ public class CommandSend extends Command implements TabExecutor
 
         public void lastEntryDone()
         {
-            sender.sendMessage( ChatColor.GREEN.toString() + ChatColor.BOLD + "Send Results:" );
+            sender.sendMessage( ProxyServer.getInstance().getTranslation( "send_results" ) );
             for ( Map.Entry<ServerConnectRequest.Result, List<String>> entry : results.entrySet() )
             {
                 ComponentBuilder builder = new ComponentBuilder( "" );
@@ -71,7 +73,6 @@ public class CommandSend extends Command implements TabExecutor
                 this.callback = callback;
                 this.player = player;
                 this.target = target;
-                this.callback.count++;
             }
 
             @Override
@@ -83,7 +84,7 @@ public class CommandSend extends Command implements TabExecutor
                     player.sendMessage( ProxyServer.getInstance().getTranslation( "you_got_summoned", target.getName(), callback.sender.getName() ) );
                 }
 
-                if ( --callback.count == 0 )
+                if ( callback.remaining.decrementAndGet() == 0 )
                 {
                     callback.lastEntryDone();
                 }
@@ -143,7 +144,9 @@ public class CommandSend extends Command implements TabExecutor
             }
         }
 
-        final SendCallback callback = new SendCallback( sender );
+        sender.sendMessage( ProxyServer.getInstance().getTranslation( "attempting_to_send", targets.size(), server.getName() ) );
+
+        final SendCallback callback = new SendCallback( sender, targets.size() );
         for ( ProxiedPlayer player : targets )
         {
             ServerConnectRequest request = ServerConnectRequest.builder()
@@ -153,8 +156,6 @@ public class CommandSend extends Command implements TabExecutor
                     .build();
             player.connect( request );
         }
-
-        sender.sendMessage( ChatColor.DARK_GREEN + "Attempting to send " + targets.size() + " players to " + server.getName() );
     }
 
     @Override
