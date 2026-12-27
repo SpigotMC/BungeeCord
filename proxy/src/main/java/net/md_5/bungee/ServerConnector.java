@@ -429,10 +429,10 @@ public class ServerConnector extends PacketHandler
         {
             if ( user.getServer() != null )
             {
+                server.setFirstLogin( user.getServer().isFirstLogin() );
                 // The client was still being configured by the old server and will not acknowledge this phase again
                 if ( user.getCh().getEncodeProtocol() == Protocol.CONFIGURATION && user.getCh().getDecodeProtocol() == Protocol.CONFIGURATION )
                 {
-                    server.setFirstLogin( user.getServer().isFirstLogin() );
                     configure = true;
                 }
 

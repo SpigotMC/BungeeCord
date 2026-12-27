@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.function.Supplier;
 import lombok.Data;
 import lombok.Getter;
+import net.md_5.bungee.protocol.packet.AcceptCodeOfConduct;
 import net.md_5.bungee.protocol.packet.ApplyOptions;
 import net.md_5.bungee.protocol.packet.BossBar;
 import net.md_5.bungee.protocol.packet.BundleDelimiter;
@@ -18,6 +19,7 @@ import net.md_5.bungee.protocol.packet.ClearTitles;
 import net.md_5.bungee.protocol.packet.ClientChat;
 import net.md_5.bungee.protocol.packet.ClientCommand;
 import net.md_5.bungee.protocol.packet.ClientSettings;
+import net.md_5.bungee.protocol.packet.CodeOfConduct;
 import net.md_5.bungee.protocol.packet.Commands;
 import net.md_5.bungee.protocol.packet.CookieRequest;
 import net.md_5.bungee.protocol.packet.CookieResponse;
@@ -1046,6 +1048,12 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_21_6, 0x12 ),
                     map( ProtocolConstants.MINECRAFT_26_3, 0x13 )
             );
+            TO_CLIENT.registerPacket(
+                    CodeOfConduct.class,
+                    CodeOfConduct::new,
+                    map( ProtocolConstants.MINECRAFT_1_21_9, 0x13 ),
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x14 )
+            );
 
             TO_SERVER.registerPacket(
                     ClientSettings.class,
@@ -1085,6 +1093,11 @@ public enum Protocol
                     CustomClickAction.class,
                     CustomClickAction::new,
                     map( ProtocolConstants.MINECRAFT_1_21_6, 0x08 )
+            );
+            TO_SERVER.registerPacket(
+                    AcceptCodeOfConduct.class,
+                    AcceptCodeOfConduct::new,
+                    map( ProtocolConstants.MINECRAFT_1_21_9, 0x09 )
             );
         }
     };

@@ -60,6 +60,7 @@ import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.packet.BossBar;
 import net.md_5.bungee.protocol.packet.BundleDelimiter;
+import net.md_5.bungee.protocol.packet.CodeOfConduct;
 import net.md_5.bungee.protocol.packet.Commands;
 import net.md_5.bungee.protocol.packet.FinishConfiguration;
 import net.md_5.bungee.protocol.packet.KeepAlive;
@@ -99,6 +100,7 @@ public class DownstreamBridge extends PacketHandler
     private final ServerConnection server;
     private final List<DefinedPacket> registryPackets = new ArrayList<>();
     private boolean receivedLogin;
+    private boolean codeOfConductSent;
 
     @Override
     public void exception(Throwable t) throws Exception
@@ -113,6 +115,7 @@ public class DownstreamBridge extends PacketHandler
         if ( def != null )
         {
             server.setObsolete( true );
+            finishInterruptedCodeOfConduct();
             con.connectNow( def, ServerConnectEvent.Reason.SERVER_DOWN_REDIRECT );
             con.sendMessage( bungee.getTranslation( "server_went_down", def.getName() ) );
         } else
@@ -144,11 +147,26 @@ public class DownstreamBridge extends PacketHandler
         if ( def != null )
         {
             server.setObsolete( true );
+            finishInterruptedCodeOfConduct();
             con.connectNow( def, ServerConnectEvent.Reason.SERVER_DOWN_REDIRECT );
             con.sendMessage( bungee.getTranslation( "server_went_down", def.getName() ) );
         } else
         {
             con.disconnect( bungee.getTranslation( "lost_connection" ) );
+        }
+    }
+
+    private void finishInterruptedCodeOfConduct()
+    {
+        if ( codeOfConductSent )
+        {
+            codeOfConductSent = false;
+            if ( con.getCh().getEncodeProtocol() == Protocol.CONFIGURATION )
+            {
+                server.setFirstLogin( false );
+                con.awaitPlayLogin();
+                con.unsafe().sendPacket( new FinishConfiguration() );
+            }
         }
     }
 
@@ -834,6 +852,7 @@ public class DownstreamBridge extends PacketHandler
 
         receivedLogin = true;
         ServerConnector.handleLogin( bungee, server.getCh(), con, server.getInfo(), null, server, login );
+        con.sendQueuedPackets();
 
         throw CancelSendSignal.INSTANCE;
     }
@@ -843,10 +862,11 @@ public class DownstreamBridge extends PacketHandler
     {
         Runnable finish = () ->
         {
+            codeOfConductSent = false;
             registryPackets.forEach( con.unsafe()::sendPacket );
             registryPackets.clear();
+            con.awaitPlayLogin();
             con.unsafe().sendPacket( finishConfiguration );
-            con.sendQueuedPackets();
         };
         // fire the event here as we can keep the connection alive pre 1.20.5.
         // for newer clients use the KnownPacks packet.
@@ -871,6 +891,15 @@ public class DownstreamBridge extends PacketHandler
             con.getKnownPacksRequests().add( server );
             con.unsafe().sendPacket( knownPacks );
         } );
+        throw CancelSendSignal.INSTANCE;
+    }
+
+    @Override
+    public void handle(CodeOfConduct codeOfConduct) throws Exception
+    {
+        codeOfConductSent = true;
+        con.getCodeOfConductRequests().add( server );
+        con.unsafe().sendPacket( codeOfConduct );
         throw CancelSendSignal.INSTANCE;
     }
 

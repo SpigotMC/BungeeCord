@@ -1,5 +1,6 @@
 package net.md_5.bungee.protocol;
 
+import net.md_5.bungee.protocol.packet.AcceptCodeOfConduct;
 import net.md_5.bungee.protocol.packet.ApplyOptions;
 import net.md_5.bungee.protocol.packet.BossBar;
 import net.md_5.bungee.protocol.packet.BundleDelimiter;
@@ -9,6 +10,7 @@ import net.md_5.bungee.protocol.packet.ClearTitles;
 import net.md_5.bungee.protocol.packet.ClientChat;
 import net.md_5.bungee.protocol.packet.ClientCommand;
 import net.md_5.bungee.protocol.packet.ClientSettings;
+import net.md_5.bungee.protocol.packet.CodeOfConduct;
 import net.md_5.bungee.protocol.packet.Commands;
 import net.md_5.bungee.protocol.packet.CookieRequest;
 import net.md_5.bungee.protocol.packet.CookieResponse;
@@ -301,6 +303,14 @@ public abstract class AbstractPacketHandler
     }
 
     public void handle(ClearDialog clearDialog) throws Exception
+    {
+    }
+
+    public void handle(CodeOfConduct codeOfConduct) throws Exception
+    {
+    }
+
+    public void handle(AcceptCodeOfConduct acceptCodeOfConduct) throws Exception
     {
     }
 
