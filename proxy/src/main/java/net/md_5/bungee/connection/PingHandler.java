@@ -1,6 +1,7 @@
 package net.md_5.bungee.connection;
 
 import com.google.gson.Gson;
+import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.BungeeServerInfo;
 import net.md_5.bungee.PlayerInfoSerializer;
@@ -34,6 +35,7 @@ public class PingHandler extends PacketHandler
     private final Callback<ServerPing> callback;
     private final int protocol;
     private ChannelWrapper channel;
+    private boolean done;
 
     @Override
     public void connected(ChannelWrapper channel) throws Exception
@@ -51,9 +53,16 @@ public class PingHandler extends PacketHandler
     }
 
     @Override
+    public void disconnected(ChannelWrapper channel)
+    {
+        // No-op if we already got a response or an exception
+        finish( null, new IOException( "Connection closed before a ping response was received" ) );
+    }
+
+    @Override
     public void exception(Throwable t) throws Exception
     {
-        callback.done( null, t );
+        finish( null, t );
     }
 
     @Override
@@ -70,8 +79,17 @@ public class PingHandler extends PacketHandler
     {
         ServerPing serverPing = gson.fromJson( statusResponse.getResponse(), ServerPing.class );
         ( (BungeeServerInfo) target ).cachePing( serverPing );
-        callback.done( serverPing, null );
+        finish( serverPing, null );
         channel.close();
+    }
+
+    private void finish(ServerPing result, Throwable error)
+    {
+        if ( !done )
+        {
+            done = true;
+            callback.done( result, error );
+        }
     }
 
     @Override
