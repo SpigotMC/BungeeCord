@@ -165,6 +165,8 @@ public final class UserConnection implements ProxiedPlayer
     private ForgeServerHandler forgeServerHandler;
     /*========================================================================*/
     private final Queue<DefinedPacket> packetQueue = new ArrayDeque<>();
+    @Getter
+    private final Queue<ServerConnection> knownPacksRequests = new ArrayDeque<>();
     private final Unsafe unsafe = new Unsafe()
     {
         @Override

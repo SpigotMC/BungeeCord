@@ -45,6 +45,7 @@ import net.md_5.bungee.protocol.packet.PlayerListItem;
 import net.md_5.bungee.protocol.packet.PlayerListItemRemove;
 import net.md_5.bungee.protocol.packet.PlayerListItemUpdate;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.RegistryData;
 import net.md_5.bungee.protocol.packet.Respawn;
 import net.md_5.bungee.protocol.packet.ScoreboardDisplay;
 import net.md_5.bungee.protocol.packet.ScoreboardObjective;
@@ -68,6 +69,7 @@ import net.md_5.bungee.protocol.packet.Title;
 import net.md_5.bungee.protocol.packet.TitleTimes;
 import net.md_5.bungee.protocol.packet.Transfer;
 import net.md_5.bungee.protocol.packet.UnsignedClientCommand;
+import net.md_5.bungee.protocol.packet.UpdateTags;
 import net.md_5.bungee.protocol.packet.ViewDistance;
 
 public enum Protocol
@@ -987,6 +989,11 @@ public enum Protocol
                     map( ProtocolConstants.MINECRAFT_1_20_5, 0x04 )
             );
             TO_CLIENT.registerPacket(
+                    RegistryData.class,
+                    RegistryData::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x07 )
+            );
+            TO_CLIENT.registerPacket(
                     StoreCookie.class,
                     StoreCookie::new,
                     RegisterType.ENCODE,
@@ -999,6 +1006,12 @@ public enum Protocol
                     RegisterType.ENCODE,
                     map( ProtocolConstants.MINECRAFT_1_20_5, 0x0B ),
                     map( ProtocolConstants.MINECRAFT_26_3, 0x0C )
+            );
+            TO_CLIENT.registerPacket(
+                    UpdateTags.class,
+                    UpdateTags::new,
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x0D ),
+                    map( ProtocolConstants.MINECRAFT_26_3, 0x0E )
             );
             TO_CLIENT.registerPacket(
                     KnownPacks.class,
@@ -1061,6 +1074,12 @@ public enum Protocol
                     KeepAlive::new,
                     map( ProtocolConstants.MINECRAFT_1_20_2, 0x03 ),
                     map( ProtocolConstants.MINECRAFT_1_20_5, 0x04 )
+            );
+            TO_SERVER.registerPacket(
+                    KnownPacks.class,
+                    KnownPacks::new,
+                    RegisterType.DECODE,
+                    map( ProtocolConstants.MINECRAFT_1_20_5, 0x07 )
             );
             TO_SERVER.registerPacket(
                     CustomClickAction.class,

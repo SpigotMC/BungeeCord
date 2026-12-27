@@ -33,7 +33,9 @@ import net.md_5.bungee.protocol.packet.ClientCommand;
 import net.md_5.bungee.protocol.packet.ClientSettings;
 import net.md_5.bungee.protocol.packet.CookieResponse;
 import net.md_5.bungee.protocol.packet.CustomClickAction;
+import net.md_5.bungee.protocol.packet.FinishConfiguration;
 import net.md_5.bungee.protocol.packet.KeepAlive;
+import net.md_5.bungee.protocol.packet.KnownPacks;
 import net.md_5.bungee.protocol.packet.LoginAcknowledged;
 import net.md_5.bungee.protocol.packet.LoginPayloadResponse;
 import net.md_5.bungee.protocol.packet.OptionsApplied;
@@ -100,6 +102,11 @@ public class UpstreamBridge extends PacketHandler
     public boolean shouldHandle(PacketWrapper packet) throws Exception
     {
         ServerConnection server = con.getServer();
+        // The client answers in order, so this may still be for a server it has left since
+        if ( packet.packet instanceof KnownPacks && con.getKnownPacksRequests().poll() != server )
+        {
+            return false;
+        }
         if ( server != null && server.isConnected() )
         {
             Protocol serverEncode = server.getCh().getEncodeProtocol();
@@ -321,7 +328,7 @@ public class UpstreamBridge extends PacketHandler
         }
 
         con.getServer().setFirstLogin( true );
-        configureServer();
+        configureServer( con );
     }
 
     @Override
@@ -336,11 +343,28 @@ public class UpstreamBridge extends PacketHandler
     @Override
     public void handle(StartConfiguration startConfiguration) throws Exception
     {
-        configureServer();
+        configureServer( con );
     }
 
-    private void configureServer()
+    @Override
+    public void handle(FinishConfiguration finishConfiguration) throws Exception
     {
+        ServerConnection server = con.getServer();
+        // The answer to a server that is left, the new one has to configure the client again
+        if ( server.isConnected() && server.getCh().getEncodeProtocol() == Protocol.LOGIN )
+        {
+            con.unsafe().sendPacket( new StartConfiguration() );
+            throw CancelSendSignal.INSTANCE;
+        }
+    }
+
+    public static void configureServer(UserConnection con)
+    {
+        if ( !con.getServer().isConnected() )
+        {
+            return;
+        }
+
         ChannelWrapper ch = con.getServer().getCh();
         if ( ch.getDecodeProtocol() == Protocol.LOGIN )
         {

@@ -70,6 +70,7 @@ import net.md_5.bungee.protocol.packet.PlayerListItem;
 import net.md_5.bungee.protocol.packet.PlayerListItemRemove;
 import net.md_5.bungee.protocol.packet.PlayerListItemUpdate;
 import net.md_5.bungee.protocol.packet.PluginMessage;
+import net.md_5.bungee.protocol.packet.RegistryData;
 import net.md_5.bungee.protocol.packet.Respawn;
 import net.md_5.bungee.protocol.packet.ScoreboardDisplay;
 import net.md_5.bungee.protocol.packet.ScoreboardObjective;
@@ -79,6 +80,7 @@ import net.md_5.bungee.protocol.packet.ServerData;
 import net.md_5.bungee.protocol.packet.ServerLinks;
 import net.md_5.bungee.protocol.packet.SetCompression;
 import net.md_5.bungee.protocol.packet.TabCompleteResponse;
+import net.md_5.bungee.protocol.packet.UpdateTags;
 import net.md_5.bungee.tab.TabList;
 
 @RequiredArgsConstructor
@@ -95,6 +97,7 @@ public class DownstreamBridge extends PacketHandler
     private final ProxyServer bungee;
     private final UserConnection con;
     private final ServerConnection server;
+    private final List<DefinedPacket> registryPackets = new ArrayList<>();
     private boolean receivedLogin;
 
     @Override
@@ -840,6 +843,8 @@ public class DownstreamBridge extends PacketHandler
     {
         Runnable finish = () ->
         {
+            registryPackets.forEach( con.unsafe()::sendPacket );
+            registryPackets.clear();
             con.unsafe().sendPacket( finishConfiguration );
             con.sendQueuedPackets();
         };
@@ -861,7 +866,26 @@ public class DownstreamBridge extends PacketHandler
     {
         // call PlayerConfiguration event here.
         // For older clients its called when FinishConfiguration is received.
-        callConfigEvent( () -> con.unsafe().sendPacket( knownPacks ) );
+        callConfigEvent( () ->
+        {
+            con.getKnownPacksRequests().add( server );
+            con.unsafe().sendPacket( knownPacks );
+        } );
+        throw CancelSendSignal.INSTANCE;
+    }
+
+    @Override
+    public void handle(RegistryData registryData) throws Exception
+    {
+        // Held until the end, as the client accepts registries only once per configuration
+        registryPackets.add( registryData );
+        throw CancelSendSignal.INSTANCE;
+    }
+
+    @Override
+    public void handle(UpdateTags updateTags) throws Exception
+    {
+        registryPackets.add( updateTags );
         throw CancelSendSignal.INSTANCE;
     }
 
@@ -938,9 +962,13 @@ public class DownstreamBridge extends PacketHandler
         PlayerConfigurationEvent event = new PlayerConfigurationEvent(
                 con,
                 server.isFirstLogin() ? PlayerConfigurationEvent.Reason.LOGIN : PlayerConfigurationEvent.Reason.RECONFIGURE,
-                eventLoopCallback( (result, error) -> runnable.run() )
+                eventLoopCallback( (result, error) ->
+                {
+                    // Only now, as the next server has to call it again if this one is lost before
+                    server.setFirstLogin( false );
+                    runnable.run();
+                } )
         );
-        server.setFirstLogin( false );
         bungee.getPluginManager().callEvent( event );
     }
 }

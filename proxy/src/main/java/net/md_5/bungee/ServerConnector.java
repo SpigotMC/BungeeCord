@@ -28,6 +28,7 @@ import net.md_5.bungee.api.score.Team;
 import net.md_5.bungee.connection.CancelSendSignal;
 import net.md_5.bungee.connection.DownstreamBridge;
 import net.md_5.bungee.connection.LoginResult;
+import net.md_5.bungee.connection.UpstreamBridge;
 import net.md_5.bungee.forge.ForgeConstants;
 import net.md_5.bungee.forge.ForgeServerHandler;
 import net.md_5.bungee.forge.ForgeUtils;
@@ -268,6 +269,9 @@ public class ServerConnector extends PacketHandler
 
     public static void handleLogin(ProxyServer bungee, ChannelWrapper ch, UserConnection user, BungeeServerInfo target, ForgeServerHandler handshakeHandler, ServerConnection server, Login login) throws Exception
     {
+        // The player made it into the game, so all servers can be tried again if this one is lost
+        user.setServerJoinQueue( null );
+
         ServerConnectedEvent event = new ServerConnectedEvent( user, server );
         bungee.getPluginManager().callEvent( event );
 
@@ -420,10 +424,18 @@ public class ServerConnector extends PacketHandler
             return;
         }
 
+        boolean configure = false;
         if ( user.getPendingConnection().getVersion() >= ProtocolConstants.MINECRAFT_1_20_2 )
         {
             if ( user.getServer() != null )
             {
+                // The client was still being configured by the old server and will not acknowledge this phase again
+                if ( user.getCh().getEncodeProtocol() == Protocol.CONFIGURATION && user.getCh().getDecodeProtocol() == Protocol.CONFIGURATION )
+                {
+                    server.setFirstLogin( user.getServer().isFirstLogin() );
+                    configure = true;
+                }
+
                 if ( user.getCh().getEncodeProtocol() != Protocol.CONFIGURATION )
                 {
                     if ( user.isBundling() )
@@ -431,7 +443,11 @@ public class ServerConnector extends PacketHandler
                         user.toggleBundling();
                         user.unsafe().sendPacket( new BundleDelimiter() );
                     }
-                    user.unsafe().sendPacket( new StartConfiguration() );
+                    // Otherwise the client has yet to answer FinishConfiguration, see UpstreamBridge
+                    if ( user.getCh().getDecodeProtocol() != Protocol.CONFIGURATION )
+                    {
+                        user.unsafe().sendPacket( new StartConfiguration() );
+                    }
                 }
             } else
             {
@@ -452,6 +468,11 @@ public class ServerConnector extends PacketHandler
         // Remove from old servers
         if ( user.getServer() != null )
         {
+            // Not after a loss, as this server can be lost during the configuration as well
+            if ( !user.getServer().isObsolete() )
+            {
+                user.setServerJoinQueue( null );
+            }
             user.getServer().disconnect( "Quitting" );
         }
 
@@ -459,7 +480,6 @@ public class ServerConnector extends PacketHandler
         // TODO: Move this to the connected() method of DownstreamBridge
         target.addPlayer( user );
         user.getPendingConnects().remove( target );
-        user.setServerJoinQueue( null );
         user.setDimensionChange( false );
 
         ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
@@ -469,6 +489,11 @@ public class ServerConnector extends PacketHandler
         bungee.getPluginManager().callEvent( new ServerSwitchEvent( user, from ) );
 
         thisState = State.FINISHED;
+
+        if ( configure )
+        {
+            UpstreamBridge.configureServer( user );
+        }
 
         throw CancelSendSignal.INSTANCE;
     }
