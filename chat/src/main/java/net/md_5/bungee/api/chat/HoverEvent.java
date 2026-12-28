@@ -72,6 +72,13 @@ public final class HoverEvent
         this.legacy = true;
     }
 
+    HoverEvent(HoverEvent original)
+    {
+        this.action = original.action;
+        this.contents = new ArrayList<>( original.contents );
+        this.legacy = original.legacy;
+    }
+
     /**
      * Adds a content to this hover event.
      *

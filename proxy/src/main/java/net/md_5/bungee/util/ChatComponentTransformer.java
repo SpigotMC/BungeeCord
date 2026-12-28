@@ -2,13 +2,13 @@ package net.md_5.bungee.util;
 
 import com.google.common.base.Preconditions;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.ScoreComponent;
 import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.chat.hover.content.Content;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.score.Score;
 import net.md_5.bungee.protocol.ProtocolConstants;
@@ -52,11 +52,14 @@ public final class ChatComponentTransformer
 
     private static void setLegacyHover(BaseComponent component)
     {
-        // Duplicated components share the hover event with the original, so it must be replaced rather than modified
         HoverEvent hover = component.getHoverEvent();
-        HoverEvent legacy = new HoverEvent( hover.getAction(), hover.getContents().stream().limit( 1 ).collect( Collectors.toList() ) );
-        legacy.setLegacy( true );
-        component.setHoverEvent( legacy );
+        hover.setLegacy( true );
+        if ( hover.getContents().size() > 1 )
+        {
+            Content first = hover.getContents().get( 0 );
+            hover.getContents().clear();
+            hover.getContents().add( first );
+        }
     }
 
     public static ChatComponentTransformer getInstance()
