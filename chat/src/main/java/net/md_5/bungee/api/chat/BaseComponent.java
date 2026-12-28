@@ -72,6 +72,11 @@ public abstract class BaseComponent
     {
         copyFormatting( old, FormatRetention.ALL, true );
 
+        if ( old.getHoverEvent() != null )
+        {
+            setHoverEvent( new HoverEvent( old.getHoverEvent() ) );
+        }
+
         if ( old.getExtra() != null )
         {
             for ( BaseComponent extra : old.getExtra() )

@@ -1,12 +1,11 @@
 package net.md_5.bungee.util;
 
 import com.google.common.base.Preconditions;
-import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.ScoreComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.chat.hover.content.Content;
@@ -36,23 +35,31 @@ public final class ChatComponentTransformer
 
     public BaseComponent legacyHoverTransform(ProxiedPlayer player, BaseComponent next)
     {
-        if ( player.getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_16 )
+        if ( needsLegacyHover( player, next ) )
         {
-            if ( next.getHoverEvent() == null || next.getHoverEvent().isLegacy() )
-            {
-                return next;
-            }
             next = next.duplicate();
-            next.getHoverEvent().setLegacy( true );
-            if ( next.getHoverEvent().getContents().size() > 1 )
-            {
-                Content exception = next.getHoverEvent().getContents().get( 0 );
-                next.getHoverEvent().getContents().clear();
-                next.getHoverEvent().getContents().add( exception );
-            }
+            setLegacyHover( next );
         }
 
         return next;
+    }
+
+    private static boolean needsLegacyHover(ProxiedPlayer player, BaseComponent component)
+    {
+        return player.getPendingConnection().getVersion() < ProtocolConstants.MINECRAFT_1_16
+                && component.getHoverEvent() != null && !component.getHoverEvent().isLegacy();
+    }
+
+    private static void setLegacyHover(BaseComponent component)
+    {
+        HoverEvent hover = component.getHoverEvent();
+        hover.setLegacy( true );
+        if ( hover.getContents().size() > 1 )
+        {
+            Content first = hover.getContents().get( 0 );
+            hover.getContents().clear();
+            hover.getContents().add( first );
+        }
     }
 
     public static ChatComponentTransformer getInstance()
@@ -98,23 +105,56 @@ public final class ChatComponentTransformer
             return new TextComponent( "" );
         }
 
-        if ( transformHover )
+        if ( needsTransform( player, transformHover, root ) )
         {
-            root = legacyHoverTransform( player, root );
-        }
-
-        if ( root.getExtra() != null && !root.getExtra().isEmpty() )
-        {
-            List<BaseComponent> list = root.getExtra().stream().map( (extra) -> transform( player, transformHover, extra ) ).collect( Collectors.toList() );
-            root.setExtra( list );
-        }
-
-        if ( root instanceof ScoreComponent )
-        {
-            transformScoreComponent( player, (ScoreComponent) root );
+            // The same component may be sent to other players as well, so never modify the original
+            root = root.duplicate();
+            transform0( player, transformHover, root );
         }
 
         return root;
+    }
+
+    private static boolean needsTransform(ProxiedPlayer player, boolean transformHover, BaseComponent component)
+    {
+        if ( component instanceof ScoreComponent || ( transformHover && needsLegacyHover( player, component ) ) )
+        {
+            return true;
+        }
+
+        if ( component.getExtra() != null )
+        {
+            for ( BaseComponent extra : component.getExtra() )
+            {
+                if ( needsTransform( player, transformHover, extra ) )
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void transform0(ProxiedPlayer player, boolean transformHover, BaseComponent component)
+    {
+        if ( transformHover && needsLegacyHover( player, component ) )
+        {
+            setLegacyHover( component );
+        }
+
+        if ( component.getExtra() != null )
+        {
+            for ( BaseComponent extra : component.getExtra() )
+            {
+                transform0( player, transformHover, extra );
+            }
+        }
+
+        if ( component instanceof ScoreComponent )
+        {
+            transformScoreComponent( player, (ScoreComponent) component );
+        }
     }
 
     /**
