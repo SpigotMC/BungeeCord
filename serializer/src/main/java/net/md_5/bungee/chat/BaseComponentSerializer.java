@@ -62,10 +62,10 @@ public class BaseComponentSerializer
             HoverEvent hoverEvent = null;
             HoverEvent.Action action = HoverEvent.Action.valueOf( hoverEventJson.get( "action" ).getAsString().toUpperCase( Locale.ROOT ) );
 
-            if ( newHoverEvent || hoverEventJson.has( "contents" ) )
+            // value is only used for text in >= 1.21.5 (its inlined now)
+            JsonElement contents = hoverEventJson.get( newHoverEvent ? "value" : "contents" );
+            if ( newHoverEvent || contents != null )
             {
-                // value is only used for text in >= 1.21.5 (its inlined now)
-                JsonElement contents = hoverEventJson.get( newHoverEvent ? "value" : "contents" );
                 if ( contents != null || ( newHoverEvent && ( action == HoverEvent.Action.SHOW_ITEM || action == HoverEvent.Action.SHOW_ENTITY ) ) )
                 {
                     if ( contents == null )
