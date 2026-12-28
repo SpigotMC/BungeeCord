@@ -138,7 +138,10 @@ public final class TextComponent extends BaseComponent
                 if ( builder.length() > 0 )
                 {
                     TextComponent old = component;
-                    component = new TextComponent( old );
+                    if ( format.getColor() == null && format != ChatColor.RESET )
+                    {
+                        component = new TextComponent( old );
+                    }
                     old.setText( builder.toString() );
                     builder.setLength( 0 );
                     appender.accept( old );
