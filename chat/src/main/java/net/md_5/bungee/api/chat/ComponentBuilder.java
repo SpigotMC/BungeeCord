@@ -68,7 +68,7 @@ public final class ComponentBuilder
      */
     public ComponentBuilder(String text)
     {
-        this( new TextComponent( text ) );
+        append( text );
     }
 
     /**
