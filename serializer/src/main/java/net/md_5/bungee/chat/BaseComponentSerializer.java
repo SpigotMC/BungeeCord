@@ -131,8 +131,7 @@ public class BaseComponentSerializer
         }
         try
         {
-            Preconditions.checkArgument( !VersionedComponentSerializer.serializedComponents.get().contains( component ), "Component loop" );
-            VersionedComponentSerializer.serializedComponents.get().add( component );
+            Preconditions.checkArgument( VersionedComponentSerializer.serializedComponents.get().add( component ), "Component loop" );
 
             ComponentStyleSerializer.serializeTo( component.getStyle(), object );
 
