@@ -140,7 +140,7 @@ public final class TextComponent extends BaseComponent
                     TextComponent old = component;
                     component = new TextComponent( old );
                     old.setText( builder.toString() );
-                    builder = new StringBuilder();
+                    builder.setLength( 0 );
                     appender.accept( old );
                 }
                 if ( format == ChatColor.BOLD )
@@ -186,7 +186,7 @@ public final class TextComponent extends BaseComponent
                     TextComponent old = component;
                     component = new TextComponent( old );
                     old.setText( builder.toString() );
-                    builder = new StringBuilder();
+                    builder.setLength( 0 );
                     appender.accept( old );
                 }
 
