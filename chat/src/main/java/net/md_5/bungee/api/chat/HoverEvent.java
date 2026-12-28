@@ -2,7 +2,6 @@ package net.md_5.bungee.api.chat;
 
 import com.google.common.base.Preconditions;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -68,7 +67,8 @@ public final class HoverEvent
         // Old plugins may have somehow hacked BaseComponent[] into
         // anything other than SHOW_TEXT action. Ideally continue support.
         this.action = action;
-        this.contents = new ArrayList<>( Collections.singletonList( new Text( value ) ) );
+        this.contents = new ArrayList<>( 1 );
+        this.contents.add( new Text( value ) );
         this.legacy = true;
     }
 
