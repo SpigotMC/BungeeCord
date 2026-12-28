@@ -7,6 +7,7 @@ import io.netty.handler.codec.http.HttpObject;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.LastHttpContent;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.api.Callback;
@@ -29,6 +30,13 @@ public class HttpHandler extends SimpleChannelInboundHandler<HttpObject>
             ctx.channel().pipeline().remove( this );
             ctx.channel().close();
         }
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception
+    {
+        // We remove ourselves once the callback has been called, so getting here means that there was no complete response
+        exceptionCaught( ctx, new IOException( "Connection closed before a complete response was received" ) );
     }
 
     @Override
