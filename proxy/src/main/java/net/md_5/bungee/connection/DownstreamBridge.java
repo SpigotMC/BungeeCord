@@ -164,8 +164,12 @@ public class DownstreamBridge extends PacketHandler
             if ( con.getCh().getEncodeProtocol() == Protocol.CONFIGURATION )
             {
                 server.setFirstLogin( false );
-                con.awaitPlayLogin();
-                con.unsafe().sendPacket( new FinishConfiguration() );
+                // It seems the client is not happy with empty registries on first join to a server (26.3 complains
+                // missing damage type fire), so let's do our best and rely on vanilla behaviour where code-of-conduct
+                // is sent last during cfg phase, and send the captured, hopefully complete registry from the previous
+                // server to the client, followed by a finish cfg packet, so the client enters game phase and can
+                // re-enter cfg phase for next server without issues.
+                finishConfiguringClient( new FinishConfiguration() );
             }
         }
     }
@@ -860,25 +864,25 @@ public class DownstreamBridge extends PacketHandler
     @Override
     public void handle(FinishConfiguration finishConfiguration) throws Exception
     {
-        Runnable finish = () ->
-        {
-            codeOfConductSent = false;
-            registryPackets.forEach( con.unsafe()::sendPacket );
-            registryPackets.clear();
-            con.awaitPlayLogin();
-            con.unsafe().sendPacket( finishConfiguration );
-        };
         // fire the event here as we can keep the connection alive pre 1.20.5.
         // for newer clients use the KnownPacks packet.
         if ( con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_20_3 )
         {
-            callConfigEvent( finish );
+            callConfigEvent( () -> finishConfiguringClient( finishConfiguration ) );
         } else
         {
-            finish.run();
+            finishConfiguringClient( finishConfiguration );
         }
 
         throw CancelSendSignal.INSTANCE;
+    }
+
+    private void finishConfiguringClient(FinishConfiguration finishConfiguration)
+    {
+        codeOfConductSent = false;
+        registryPackets.clear();
+        con.awaitPlayLogin();
+        con.unsafe().sendPacket( finishConfiguration );
     }
 
     @Override
