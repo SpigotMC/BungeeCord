@@ -78,11 +78,8 @@ public final class ComponentBuilder
      */
     public ComponentBuilder(BaseComponent component)
     {
-
-        this( new BaseComponent[]
-        {
-            component
-        } );
+        parts.add( component.duplicate() );
+        resetCursor();
     }
 
     private BaseComponent getDummy()
