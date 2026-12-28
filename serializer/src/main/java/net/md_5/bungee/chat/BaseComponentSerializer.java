@@ -84,7 +84,8 @@ public class BaseComponentSerializer
                             context.deserialize( contents, HoverEvent.getClass( action, false ) )
                         };
                     }
-                    hoverEvent = new HoverEvent( action, new ArrayList<>( Arrays.asList( list ) ) );
+                    hoverEvent = new HoverEvent( action, new ArrayList<>( list.length ) );
+                    Collections.addAll( hoverEvent.getContents(), list );
                 }
             } else
             {
