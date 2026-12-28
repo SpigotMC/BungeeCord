@@ -96,7 +96,7 @@ public final class TextComponent extends BaseComponent
         TextComponent component = new TextComponent();
         Matcher matcher = url.matcher( message );
 
-        for ( int i = 0; i < message.length(); i++ )
+        for ( int i = 0, pos = 0; i < message.length(); i++ )
         {
             char c = message.charAt( i );
             if ( c == ChatColor.COLOR_CHAR )
@@ -170,10 +170,13 @@ public final class TextComponent extends BaseComponent
                 }
                 continue;
             }
-            int pos = indexOfSpecial( message, i );
-            if ( pos == -1 )
+            if ( i >= pos )
             {
-                pos = message.length();
+                pos = indexOfSpecial( message, i );
+                if ( pos == -1 )
+                {
+                    pos = message.length();
+                }
             }
             if ( matcher.region( i, pos ).find() )
             { //Web link handling
