@@ -62,13 +62,12 @@ public class ClickEventSerializer
     public JsonElement serialize(ClickEvent src, JsonSerializationContext context)
     {
         JsonObject clickEvent = new JsonObject();
-        String actionName = src.getAction().toString().toLowerCase( Locale.ROOT );
-        clickEvent.addProperty( ( type == ClickType.DIALOG ) ? "type" : "action", actionName );
+        ClickEvent.Action action = src.getAction();
+        clickEvent.addProperty( ( type == ClickType.DIALOG ) ? "type" : "action", action.toString().toLowerCase( Locale.ROOT ) );
         switch ( type )
         {
             case NEW:
             case DIALOG:
-                ClickEvent.Action action = ClickEvent.Action.valueOf( actionName.toUpperCase( Locale.ROOT ) );
                 switch ( action )
                 {
                     case OPEN_URL:
