@@ -47,7 +47,7 @@ public final class HoverEvent
         Preconditions.checkArgument( contents.length != 0,
                 "Must contain at least one content" );
         this.action = action;
-        this.contents = new ArrayList<>();
+        this.contents = new ArrayList<>( contents.length );
         for ( Content it : contents )
         {
             addContent( it );

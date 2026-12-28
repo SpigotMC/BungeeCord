@@ -72,7 +72,7 @@ public final class TranslatableComponent extends BaseComponent
         setTranslate( translate );
         if ( with != null && with.length != 0 )
         {
-            List<BaseComponent> temp = new ArrayList<BaseComponent>();
+            List<BaseComponent> temp = new ArrayList<>( with.length );
             for ( Object w : with )
             {
                 if ( w instanceof BaseComponent )
