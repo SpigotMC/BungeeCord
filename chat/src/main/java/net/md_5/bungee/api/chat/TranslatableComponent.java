@@ -181,7 +181,7 @@ public final class TranslatableComponent extends BaseComponent
         Matcher matcher = FORMAT.matcher( trans );
         int position = 0;
         int i = 0;
-        while ( matcher.find( position ) )
+        while ( matcher.find() )
         {
             int pos = matcher.start();
             if ( pos != position )
