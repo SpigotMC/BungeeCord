@@ -51,26 +51,32 @@ public class QueryHandler extends SimpleChannelInboundHandler<DatagramPacket>
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket msg) throws Exception
     {
+        ByteBuf out = ctx.alloc().buffer();
         try
         {
-            handleMessage( ctx, msg );
+            AddressedEnvelope response = handleMessage( ctx, msg, out );
+
+            if ( response != null )
+            {
+                ctx.writeAndFlush( response );
+            }
         } catch ( Throwable t )
         {
             bungee.getLogger().log( Level.WARNING, "Error whilst handling query packet from " + msg.sender(), t );
+        } finally
+        {
+            out.release();
         }
     }
 
-    private void handleMessage(ChannelHandlerContext ctx, DatagramPacket msg)
+    private AddressedEnvelope handleMessage(ChannelHandlerContext ctx, DatagramPacket msg, ByteBuf out)
     {
         ByteBuf in = msg.content();
         if ( in.readUnsignedByte() != 0xFE || in.readUnsignedByte() != 0xFD )
         {
             bungee.getLogger().log( Level.WARNING, "Query - Incorrect magic!: {0}", msg.sender() );
-            return;
+            return null;
         }
-
-        ByteBuf out = ctx.alloc().buffer();
-        AddressedEnvelope response = new DatagramPacket( out, msg.sender() );
 
         byte type = in.readByte();
         int sessionId = in.readInt();
@@ -152,7 +158,7 @@ public class QueryHandler extends SimpleChannelInboundHandler<DatagramPacket>
             }
         }
 
-        ctx.writeAndFlush( response );
+        return new DatagramPacket( out.retain(), msg.sender() );
     }
 
     @Override
