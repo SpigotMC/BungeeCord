@@ -277,7 +277,7 @@ public abstract class EntityMap
                     NamedTag tag = new NamedTag();
                     try
                     {
-                        tag.read( new DataInputStream( new ByteBufInputStream( packet ) ), NBTLimiter.unlimitedSize() );
+                        tag.read( new DataInputStream( new ByteBufInputStream( packet ) ), new NBTLimiter( 1 << 21 ) );
                     } catch ( IOException ioException )
                     {
                         throw new RuntimeException( ioException );
@@ -326,7 +326,7 @@ public abstract class EntityMap
                 NamedTag tag = new NamedTag();
                 try
                 {
-                    tag.read( new DataInputStream( new ByteBufInputStream( packet ) ), NBTLimiter.unlimitedSize() );
+                    tag.read( new DataInputStream( new ByteBufInputStream( packet ) ), new NBTLimiter( 1 << 21 ) );
                 } catch ( IOException ioException )
                 {
                     throw new RuntimeException( ioException );
