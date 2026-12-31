@@ -10,10 +10,10 @@ import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.data.ComponentHolder;
 
 @Data
 @NoArgsConstructor
@@ -52,7 +52,7 @@ public class TabCompleteResponse extends DefinedPacket
             for ( int i = 0; i < cnt; i++ )
             {
                 String match = readString( buf );
-                BaseComponent tooltip = buf.readBoolean() ? readBaseComponent( buf, protocolVersion ) : null;
+                ComponentHolder tooltip = buf.readBoolean() ? ComponentHolder.read( buf, protocolVersion ) : null;
 
                 matches.add( new Suggestion( range, match, ( tooltip != null ) ? new ComponentMessage( tooltip ) : null ) );
             }
@@ -80,7 +80,7 @@ public class TabCompleteResponse extends DefinedPacket
                 buf.writeBoolean( suggestion.getTooltip() != null );
                 if ( suggestion.getTooltip() != null )
                 {
-                    writeBaseComponent( ( (ComponentMessage) suggestion.getTooltip() ).getComponent(), buf, protocolVersion );
+                    ( (ComponentMessage) suggestion.getTooltip() ).getComponent().write( buf, protocolVersion );
                 }
             }
         } else
@@ -99,12 +99,12 @@ public class TabCompleteResponse extends DefinedPacket
     private static class ComponentMessage implements Message
     {
 
-        private final BaseComponent component;
+        private final ComponentHolder component;
 
         @Override
         public String getString()
         {
-            return component.toPlainText();
+            return component.get().toPlainText();
         }
     }
 }

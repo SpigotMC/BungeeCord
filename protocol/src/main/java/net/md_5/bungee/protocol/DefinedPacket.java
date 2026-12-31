@@ -27,6 +27,7 @@ import net.md_5.bungee.nbt.Tag;
 import net.md_5.bungee.nbt.TypedTag;
 import net.md_5.bungee.nbt.limit.NBTLimiter;
 import net.md_5.bungee.nbt.type.EndTag;
+import net.md_5.bungee.protocol.data.ComponentHolder;
 import net.md_5.bungee.protocol.data.NumberFormat;
 import net.md_5.bungee.protocol.data.PlayerPublicKey;
 import net.md_5.bungee.protocol.data.Property;
@@ -485,7 +486,7 @@ public abstract class DefinedPacket
                 writeComponentStyle( (ComponentStyle) format.getValue(), buf, protocolVersion );
                 break;
             case FIXED:
-                writeBaseComponent( (BaseComponent) format.getValue(), buf, protocolVersion );
+                ( (ComponentHolder) format.getValue() ).write( buf, protocolVersion );
                 break;
         }
     }
@@ -500,7 +501,7 @@ public abstract class DefinedPacket
             case 1:
                 return new NumberFormat( NumberFormat.Type.STYLED, readComponentStyle( buf, protocolVersion ) );
             case 2:
-                return new NumberFormat( NumberFormat.Type.FIXED, readBaseComponent( buf, protocolVersion ) );
+                return new NumberFormat( NumberFormat.Type.FIXED, ComponentHolder.read( buf, protocolVersion ) );
             default:
                 throw new IllegalArgumentException( "Unknown number format " + format );
         }

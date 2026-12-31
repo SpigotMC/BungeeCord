@@ -2,6 +2,7 @@ package net.md_5.bungee.protocol.data;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.google.common.collect.Iterables;
+import com.google.gson.JsonParser;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
@@ -20,6 +21,8 @@ import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.chat.hover.content.Text;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.packet.TabCompleteResponse;
+import net.md_5.bungee.protocol.util.TagUtil;
 import org.junit.jupiter.api.Test;
 
 public class ComponentHolderTest
@@ -165,5 +168,56 @@ public class ComponentHolderTest
         assertNull( holder.get() );
         assertArrayEquals( serialized, write( holder, ProtocolConstants.MINECRAFT_1_21_5 ) );
         assertArrayEquals( serialize( null, ProtocolConstants.MINECRAFT_1_20_2 ), write( holder, ProtocolConstants.MINECRAFT_1_20_2 ) );
+    }
+
+    private static void writeUnknownKeyComponent(ByteBuf buf, int version)
+    {
+        // the serializer would drop the unknown key, so getting it back proves the read bytes were reused
+        DefinedPacket.writeTag( TagUtil.fromJson( JsonParser.parseString( "{\"text\":\"hi\",\"unknown\":\"key\"}" ) ), buf, version );
+    }
+
+    @Test
+    public void testTabCompleteTooltip()
+    {
+        int version = ProtocolConstants.MINECRAFT_1_21_5;
+        ByteBuf buf = Unpooled.buffer();
+        DefinedPacket.writeVarInt( 1, buf ); // transaction id
+        DefinedPacket.writeVarInt( 0, buf ); // start
+        DefinedPacket.writeVarInt( 4, buf ); // length
+        DefinedPacket.writeVarInt( 2, buf ); // count
+        DefinedPacket.writeString( "with", buf );
+        buf.writeBoolean( true );
+        writeUnknownKeyComponent( buf, version );
+        DefinedPacket.writeString( "without", buf );
+        buf.writeBoolean( false );
+        byte[] serialized = ByteBufUtil.getBytes( buf );
+
+        TabCompleteResponse packet = new TabCompleteResponse();
+        packet.read( buf, ProtocolConstants.Direction.TO_CLIENT, version );
+        assertFalse( buf.isReadable() );
+
+        ByteBuf out = Unpooled.buffer();
+        packet.write( out, ProtocolConstants.Direction.TO_CLIENT, version );
+        assertArrayEquals( serialized, ByteBufUtil.getBytes( out ) );
+        assertEquals( "hi", packet.getSuggestions().getList().get( 0 ).getTooltip().getString() );
+        assertNull( packet.getSuggestions().getList().get( 1 ).getTooltip() );
+    }
+
+    @Test
+    public void testFixedNumberFormat()
+    {
+        int version = ProtocolConstants.MINECRAFT_1_21_5;
+        ByteBuf buf = Unpooled.buffer();
+        DefinedPacket.writeVarInt( NumberFormat.Type.FIXED.ordinal(), buf );
+        writeUnknownKeyComponent( buf, version );
+        byte[] serialized = ByteBufUtil.getBytes( buf );
+
+        NumberFormat format = DefinedPacket.readNumberFormat( buf, version );
+        assertFalse( buf.isReadable() );
+
+        ByteBuf out = Unpooled.buffer();
+        DefinedPacket.writeNumberFormat( format, out, version );
+        assertArrayEquals( serialized, ByteBufUtil.getBytes( out ) );
+        assertEquals( new TextComponent( "hi" ), ( (ComponentHolder) format.getValue() ).get() );
     }
 }
