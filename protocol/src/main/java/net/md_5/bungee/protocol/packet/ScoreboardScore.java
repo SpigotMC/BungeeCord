@@ -46,7 +46,7 @@ public class ScoreboardScore extends DefinedPacket
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
         {
-            displayName = readNullable( (b) -> ComponentHolder.read( b, protocolVersion ), buf );
+            displayName = readNullable( (b) -> readComponentHolder( b, protocolVersion ), buf );
             numberFormat = readNullable( (b) -> readNumberFormat( b, protocolVersion ), buf );
         }
     }
@@ -66,7 +66,7 @@ public class ScoreboardScore extends DefinedPacket
         }
         if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
         {
-            writeNullable( displayName, (s, b) -> s.write( b, protocolVersion ), buf );
+            writeNullable( displayName, (s, b) -> writeComponentHolder( s, b, protocolVersion ), buf );
             writeNullable( numberFormat, (s, b) -> DefinedPacket.writeNumberFormat( s, b, protocolVersion ), buf );
         }
     }

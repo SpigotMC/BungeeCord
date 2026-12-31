@@ -40,7 +40,7 @@ public class BossBar extends DefinedPacket
         {
             // Add
             case 0:
-                title = ComponentHolder.read( buf, protocolVersion );
+                title = readComponentHolder( buf, protocolVersion );
                 health = buf.readFloat();
                 color = readVarInt( buf );
                 division = readVarInt( buf );
@@ -52,7 +52,7 @@ public class BossBar extends DefinedPacket
                 break;
             // Title
             case 3:
-                title = ComponentHolder.read( buf, protocolVersion );
+                title = readComponentHolder( buf, protocolVersion );
                 break;
             // Style
             case 4:
@@ -76,7 +76,7 @@ public class BossBar extends DefinedPacket
         {
             // Add
             case 0:
-                title.write( buf, protocolVersion );
+                writeComponentHolder( title, buf, protocolVersion );
                 buf.writeFloat( health );
                 writeVarInt( color, buf );
                 writeVarInt( division, buf );
@@ -88,7 +88,7 @@ public class BossBar extends DefinedPacket
                 break;
             // Title
             case 3:
-                title.write( buf, protocolVersion );
+                writeComponentHolder( title, buf, protocolVersion );
                 break;
             // Style
             case 4:

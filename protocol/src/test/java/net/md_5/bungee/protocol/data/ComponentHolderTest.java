@@ -64,7 +64,7 @@ public class ComponentHolderTest
     {
         // one trailing byte which the read must not consume
         ByteBuf buf = Unpooled.wrappedBuffer( serialized, new byte[ 1 ] );
-        ComponentHolder holder = ComponentHolder.read( buf, version );
+        ComponentHolder holder = DefinedPacket.readComponentHolder( buf, version );
         assertEquals( 1, buf.readableBytes() );
         return holder;
     }
@@ -72,7 +72,7 @@ public class ComponentHolderTest
     private static byte[] write(ComponentHolder holder, int version)
     {
         ByteBuf buf = Unpooled.buffer();
-        holder.write( buf, version );
+        DefinedPacket.writeComponentHolder( holder, buf, version );
         return ByteBufUtil.getBytes( buf );
     }
 

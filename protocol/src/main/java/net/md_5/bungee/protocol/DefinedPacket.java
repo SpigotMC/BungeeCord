@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufInputStream;
 import io.netty.buffer.ByteBufOutputStream;
+import io.netty.buffer.ByteBufUtil;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -184,6 +185,44 @@ public abstract class DefinedPacket
         }
     }
 
+    /**
+     * Reads a component by copying its bytes, without deserializing it.
+     *
+     * @param buf the buffer to read from
+     * @param protocolVersion the protocol version of the buffer
+     * @return the holder of the read component
+     */
+    public static ComponentHolder readComponentHolder(ByteBuf buf, int protocolVersion)
+    {
+        int start = buf.readerIndex();
+        skipBaseComponent( buf, protocolVersion );
+        return new ComponentHolder( ByteBufUtil.getBytes( buf, start, buf.readerIndex() - start ), protocolVersion );
+    }
+
+    private static void skipBaseComponent(ByteBuf buf, int protocolVersion)
+    {
+        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
+        {
+            ByteBufInputStream in = new ByteBufInputStream( buf );
+            try
+            {
+                Tag.skipById( in.readByte(), in, NBTLimiter.unlimitedSize() );
+            } catch ( IOException ex )
+            {
+                throw new RuntimeException( "Exception skipping tag", ex );
+            }
+        } else
+        {
+            int length = readVarInt( buf );
+            // only the byte limit, the character limit needs decoding and is checked when deserializing
+            if ( length > Short.MAX_VALUE * 3 )
+            {
+                throw new OverflowPacketException( "Cannot receive string longer than " + Short.MAX_VALUE * 3 + " (got " + length + " bytes)" );
+            }
+            buf.skipBytes( length );
+        }
+    }
+
     public static ComponentStyle readComponentStyle(ByteBuf buf, int protocolVersion)
     {
         TypedTag nbt = (TypedTag) readTag( buf, protocolVersion );
@@ -216,6 +255,18 @@ public abstract class DefinedPacket
 
             writeString( string, buf );
         }
+    }
+
+    /**
+     * Writes a component, reusing its read bytes if possible.
+     *
+     * @param holder the holder of the component, not null
+     * @param buf the buffer to write to
+     * @param protocolVersion the protocol version to write for
+     */
+    public static void writeComponentHolder(ComponentHolder holder, ByteBuf buf, int protocolVersion)
+    {
+        holder.write( buf, protocolVersion );
     }
 
     public static void writeComponentStyle(ComponentStyle style, ByteBuf buf, int protocolVersion)
@@ -486,7 +537,7 @@ public abstract class DefinedPacket
                 writeComponentStyle( (ComponentStyle) format.getValue(), buf, protocolVersion );
                 break;
             case FIXED:
-                ( (ComponentHolder) format.getValue() ).write( buf, protocolVersion );
+                writeComponentHolder( (ComponentHolder) format.getValue(), buf, protocolVersion );
                 break;
         }
     }
@@ -501,7 +552,7 @@ public abstract class DefinedPacket
             case 1:
                 return new NumberFormat( NumberFormat.Type.STYLED, readComponentStyle( buf, protocolVersion ) );
             case 2:
-                return new NumberFormat( NumberFormat.Type.FIXED, ComponentHolder.read( buf, protocolVersion ) );
+                return new NumberFormat( NumberFormat.Type.FIXED, readComponentHolder( buf, protocolVersion ) );
             default:
                 throw new IllegalArgumentException( "Unknown number format " + format );
         }

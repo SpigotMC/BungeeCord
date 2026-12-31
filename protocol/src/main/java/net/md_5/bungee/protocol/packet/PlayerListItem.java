@@ -39,7 +39,7 @@ public class PlayerListItem extends DefinedPacket
                     item.ping = DefinedPacket.readVarInt( buf );
                     if ( buf.readBoolean() )
                     {
-                        item.displayName = ComponentHolder.read( buf, protocolVersion );
+                        item.displayName = readComponentHolder( buf, protocolVersion );
                     }
                     if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_19 )
                     {
@@ -55,7 +55,7 @@ public class PlayerListItem extends DefinedPacket
                 case UPDATE_DISPLAY_NAME:
                     if ( buf.readBoolean() )
                     {
-                        item.displayName = ComponentHolder.read( buf, protocolVersion );
+                        item.displayName = readComponentHolder( buf, protocolVersion );
                     }
             }
         }
@@ -79,7 +79,7 @@ public class PlayerListItem extends DefinedPacket
                     buf.writeBoolean( item.displayName != null );
                     if ( item.displayName != null )
                     {
-                        item.displayName.write( buf, protocolVersion );
+                        writeComponentHolder( item.displayName, buf, protocolVersion );
                     }
                     if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_19 )
                     {
@@ -96,7 +96,7 @@ public class PlayerListItem extends DefinedPacket
                     buf.writeBoolean( item.displayName != null );
                     if ( item.displayName != null )
                     {
-                        item.displayName.write( buf, protocolVersion );
+                        writeComponentHolder( item.displayName, buf, protocolVersion );
                     }
                     break;
             }

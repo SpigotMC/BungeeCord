@@ -52,7 +52,7 @@ public class TabCompleteResponse extends DefinedPacket
             for ( int i = 0; i < cnt; i++ )
             {
                 String match = readString( buf );
-                ComponentHolder tooltip = buf.readBoolean() ? ComponentHolder.read( buf, protocolVersion ) : null;
+                ComponentHolder tooltip = buf.readBoolean() ? readComponentHolder( buf, protocolVersion ) : null;
 
                 matches.add( new Suggestion( range, match, ( tooltip != null ) ? new ComponentMessage( tooltip ) : null ) );
             }
@@ -80,7 +80,7 @@ public class TabCompleteResponse extends DefinedPacket
                 buf.writeBoolean( suggestion.getTooltip() != null );
                 if ( suggestion.getTooltip() != null )
                 {
-                    ( (ComponentMessage) suggestion.getTooltip() ).getComponent().write( buf, protocolVersion );
+                    writeComponentHolder( ( (ComponentMessage) suggestion.getTooltip() ).getComponent(), buf, protocolVersion );
                 }
             }
         } else

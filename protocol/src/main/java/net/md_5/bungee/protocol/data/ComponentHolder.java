@@ -2,16 +2,9 @@ package net.md_5.bungee.protocol.data;
 
 import com.google.common.base.Preconditions;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufInputStream;
-import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
-import java.io.IOException;
 import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.nbt.Tag;
-import net.md_5.bungee.nbt.limit.NBTLimiter;
 import net.md_5.bungee.protocol.DefinedPacket;
-import net.md_5.bungee.protocol.OverflowPacketException;
-import net.md_5.bungee.protocol.ProtocolConstants;
 
 /**
  * Holds a component and the bytes it was read from, so it is only
@@ -35,48 +28,16 @@ public final class ComponentHolder
         this.component = Preconditions.checkNotNull( component, "component" );
     }
 
-    private ComponentHolder(byte[] serialized, int protocolVersion)
+    /**
+     * Creates a holder for a component read from the network.
+     *
+     * @param serialized the bytes of the component, not copied
+     * @param protocolVersion the protocol version of the bytes
+     */
+    public ComponentHolder(byte[] serialized, int protocolVersion)
     {
         this.serialized = serialized;
         this.protocolVersion = protocolVersion;
-    }
-
-    /**
-     * Reads a component by copying its bytes, without deserializing it.
-     *
-     * @param buf the buffer to read from
-     * @param protocolVersion the protocol version of the buffer
-     * @return the holder of the read component
-     */
-    public static ComponentHolder read(ByteBuf buf, int protocolVersion)
-    {
-        int start = buf.readerIndex();
-        skip( buf, protocolVersion );
-        return new ComponentHolder( ByteBufUtil.getBytes( buf, start, buf.readerIndex() - start ), protocolVersion );
-    }
-
-    private static void skip(ByteBuf buf, int protocolVersion)
-    {
-        if ( protocolVersion >= ProtocolConstants.MINECRAFT_1_20_3 )
-        {
-            ByteBufInputStream in = new ByteBufInputStream( buf );
-            try
-            {
-                Tag.skipById( in.readByte(), in, NBTLimiter.unlimitedSize() );
-            } catch ( IOException ex )
-            {
-                throw new RuntimeException( "Exception skipping tag", ex );
-            }
-        } else
-        {
-            int length = DefinedPacket.readVarInt( buf );
-            // only the byte limit, the character limit needs decoding and is checked when deserializing
-            if ( length > Short.MAX_VALUE * 3 )
-            {
-                throw new OverflowPacketException( "Cannot receive string longer than " + Short.MAX_VALUE * 3 + " (got " + length + " bytes)" );
-            }
-            buf.skipBytes( length );
-        }
     }
 
     /**
