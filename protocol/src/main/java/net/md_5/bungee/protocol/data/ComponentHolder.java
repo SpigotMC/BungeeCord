@@ -31,12 +31,12 @@ public final class ComponentHolder
     /**
      * Creates a holder for a component read from the network.
      *
-     * @param serialized the bytes of the component, not copied
+     * @param serialized the bytes of the component, not null and not copied
      * @param protocolVersion the protocol version of the bytes
      */
     public ComponentHolder(byte[] serialized, int protocolVersion)
     {
-        this.serialized = serialized;
+        this.serialized = Preconditions.checkNotNull( serialized, "serialized" );
         this.protocolVersion = protocolVersion;
     }
 
