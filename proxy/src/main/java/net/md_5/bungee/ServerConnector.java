@@ -148,6 +148,23 @@ public class ServerConnector extends PacketHandler
             // because of the extra ip forward data, also we skip the disconnect if another server is also in the
             // pendingConnects queue because we don't want to lose the player
             user.disconnect( "Unexpected disconnect during server login, did you forget to enable BungeeCord / IP forwarding on your server?" );
+        } else if ( user.getServer() != null && user.isDimensionChange() && !obsolete && user.isActive() && user.getPendingConnects().isEmpty() && thisState != State.FINISHED )
+        {
+            // the player has lost the previous server, so there is none to stay on
+            ServerInfo def = user.updateAndGetNextServer( target );
+            if ( def == user.getServer().getInfo() )
+            {
+                // this is the lost one
+                def = user.updateAndGetNextServer( target );
+            }
+
+            if ( def != null )
+            {
+                user.connectNow( def, ServerConnectEvent.Reason.SERVER_DOWN_REDIRECT );
+            } else
+            {
+                user.disconnect( bungee.getTranslation( "lost_connection" ) );
+            }
         }
     }
 
