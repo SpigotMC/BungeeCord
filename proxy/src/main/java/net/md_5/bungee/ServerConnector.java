@@ -429,6 +429,9 @@ public class ServerConnector extends PacketHandler
         {
             if ( user.getServer() != null )
             {
+                // Also when switching, the client disconnects if it gets a second code of conduct in the same configuration
+                DownstreamBridge.finishInterruptedCodeOfConduct( user, user.getServer() );
+
                 server.setFirstLogin( user.getServer().isFirstLogin() );
                 // The client was still being configured by the old server and will not acknowledge this phase again
                 if ( user.getCh().getEncodeProtocol() == Protocol.CONFIGURATION && user.getCh().getDecodeProtocol() == Protocol.CONFIGURATION )

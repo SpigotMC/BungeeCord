@@ -103,10 +103,6 @@ public class UpstreamBridge extends PacketHandler
     public boolean shouldHandle(PacketWrapper packet) throws Exception
     {
         ServerConnection server = con.getServer();
-        if ( server != null && server.isObsolete() && !( packet.packet instanceof FinishConfiguration ) )
-        {
-            return false;
-        }
         if ( server != null && server.isConnected() )
         {
             Protocol serverEncode = server.getCh().getEncodeProtocol();

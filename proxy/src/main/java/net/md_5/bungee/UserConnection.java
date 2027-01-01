@@ -255,7 +255,7 @@ public final class UserConnection implements ProxiedPlayer
                 return;
             }
             Protocol encodeProtocol = ch.getEncodeProtocol();
-            if ( awaitingPlayLogin || !encodeProtocol.TO_CLIENT.hasPacket( packet.getClass(), getPendingConnection().getVersion() ) )
+            if ( ( awaitingPlayLogin && encodeProtocol == Protocol.GAME ) || !encodeProtocol.TO_CLIENT.hasPacket( packet.getClass(), getPendingConnection().getVersion() ) )
             {
                 // we should limit this so bad api usage won't oom the server.
                 Preconditions.checkState( packetQueue.size() <= 4096, "too many queued packets" );

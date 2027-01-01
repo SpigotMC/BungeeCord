@@ -4,6 +4,8 @@ import com.google.common.base.Preconditions;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Queue;
 import lombok.Data;
 import lombok.Getter;
@@ -36,6 +38,18 @@ public class ServerConnection implements Server
     @Getter
     @Setter
     private boolean firstLogin;
+
+    /**
+     * Registries and tags, held until the server finishes the configuration.
+     */
+    @Getter
+    private final List<DefinedPacket> registryPackets = new ArrayList<>();
+    /**
+     * Whether the client was shown a code of conduct of this server in the current configuration.
+     */
+    @Getter
+    @Setter
+    private boolean codeOfConductSent;
 
     private final Unsafe unsafe = new Unsafe()
     {

@@ -98,9 +98,7 @@ public class DownstreamBridge extends PacketHandler
     private final ProxyServer bungee;
     private final UserConnection con;
     private final ServerConnection server;
-    private final List<DefinedPacket> registryPackets = new ArrayList<>();
     private boolean receivedLogin;
-    private boolean codeOfConductSent;
 
     @Override
     public void exception(Throwable t) throws Exception
@@ -115,7 +113,7 @@ public class DownstreamBridge extends PacketHandler
         if ( def != null )
         {
             server.setObsolete( true );
-            finishInterruptedCodeOfConduct();
+            finishInterruptedCodeOfConduct( con, server );
             con.connectNow( def, ServerConnectEvent.Reason.SERVER_DOWN_REDIRECT );
             con.sendMessage( bungee.getTranslation( "server_went_down", def.getName() ) );
         } else
@@ -147,7 +145,7 @@ public class DownstreamBridge extends PacketHandler
         if ( def != null )
         {
             server.setObsolete( true );
-            finishInterruptedCodeOfConduct();
+            finishInterruptedCodeOfConduct( con, server );
             con.connectNow( def, ServerConnectEvent.Reason.SERVER_DOWN_REDIRECT );
             con.sendMessage( bungee.getTranslation( "server_went_down", def.getName() ) );
         } else
@@ -156,11 +154,11 @@ public class DownstreamBridge extends PacketHandler
         }
     }
 
-    private void finishInterruptedCodeOfConduct()
+    public static void finishInterruptedCodeOfConduct(UserConnection con, ServerConnection server)
     {
-        if ( codeOfConductSent )
+        if ( server.isCodeOfConductSent() )
         {
-            codeOfConductSent = false;
+            server.setCodeOfConductSent( false );
             if ( con.getCh().getEncodeProtocol() == Protocol.CONFIGURATION )
             {
                 server.setFirstLogin( false );
@@ -169,7 +167,7 @@ public class DownstreamBridge extends PacketHandler
                 // is sent last during cfg phase, and send the captured, hopefully complete registry from the previous
                 // server to the client, followed by a finish cfg packet, so the client enters game phase and can
                 // re-enter cfg phase for next server without issues.
-                finishConfiguringClient( new FinishConfiguration() );
+                finishConfiguringClient( con, server, new FinishConfiguration() );
             }
         }
     }
@@ -868,19 +866,20 @@ public class DownstreamBridge extends PacketHandler
         // for newer clients use the KnownPacks packet.
         if ( con.getPendingConnection().getVersion() <= ProtocolConstants.MINECRAFT_1_20_3 )
         {
-            callConfigEvent( () -> finishConfiguringClient( finishConfiguration ) );
+            callConfigEvent( () -> finishConfiguringClient( con, server, finishConfiguration ) );
         } else
         {
-            finishConfiguringClient( finishConfiguration );
+            finishConfiguringClient( con, server, finishConfiguration );
         }
 
         throw CancelSendSignal.INSTANCE;
     }
 
-    private void finishConfiguringClient(FinishConfiguration finishConfiguration)
+    private static void finishConfiguringClient(UserConnection con, ServerConnection server, FinishConfiguration finishConfiguration)
     {
-        codeOfConductSent = false;
-        registryPackets.clear();
+        server.setCodeOfConductSent( false );
+        server.getRegistryPackets().forEach( con.unsafe()::sendPacket );
+        server.getRegistryPackets().clear();
         con.awaitPlayLogin();
         con.unsafe().sendPacket( finishConfiguration );
     }
@@ -901,7 +900,7 @@ public class DownstreamBridge extends PacketHandler
     @Override
     public void handle(CodeOfConduct codeOfConduct) throws Exception
     {
-        codeOfConductSent = true;
+        server.setCodeOfConductSent( true );
         con.getCodeOfConductRequests().add( server );
         con.unsafe().sendPacket( codeOfConduct );
         throw CancelSendSignal.INSTANCE;
@@ -911,14 +910,14 @@ public class DownstreamBridge extends PacketHandler
     public void handle(RegistryData registryData) throws Exception
     {
         // Held until the end, as the client accepts registries only once per configuration
-        registryPackets.add( registryData );
+        server.getRegistryPackets().add( registryData );
         throw CancelSendSignal.INSTANCE;
     }
 
     @Override
     public void handle(UpdateTags updateTags) throws Exception
     {
-        registryPackets.add( updateTags );
+        server.getRegistryPackets().add( updateTags );
         throw CancelSendSignal.INSTANCE;
     }
 
