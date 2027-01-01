@@ -116,7 +116,14 @@ public final class UserConnection implements ProxiedPlayer
     private int gamemode;
     @Getter
     private int compressionThreshold = -1;
-    // Used for trying multiple servers in order
+    /**
+     * Remaining listener-priority server names to try after a backend failure.
+     *
+     * <p>{@link #updateAndGetNextServer(ServerInfo)} initializes this queue from the listener's configured priority
+     * list and consumes candidates in order, skipping the server that just failed. Setting it to {@code null}
+     * restarts the priority sequence. It is reset after a successful play login, but retained when a backend is lost
+     * during configuration so repeated losses continue through the remaining candidates instead of cycling.</p>
+     */
     @Setter
     private Queue<String> serverJoinQueue;
     @Getter
@@ -165,6 +172,30 @@ public final class UserConnection implements ProxiedPlayer
     private ForgeServerHandler forgeServerHandler;
     /*========================================================================*/
     private final Queue<DefinedPacket> packetQueue = new ArrayDeque<>();
+    private boolean awaitingPlayLogin;
+    /**
+     * Backend owners of clientbound {@link net.md_5.bungee.protocol.packet.KnownPacks KnownPacks} requests, in the
+     * order sent to the client.
+     *
+     * <p>The client answers in order.
+     * {@link net.md_5.bungee.connection.UpstreamBridge#handle(net.md_5.bungee.protocol.packet.KnownPacks) UpstreamBridge#handle(KnownPacks)}
+     * removes the oldest owner when a reply arrives and drops it if the active backend has since changed.</p>
+     */
+    @Getter
+    private final Queue<ServerConnection> knownPacksRequests = new ArrayDeque<>( 4 );
+    /**
+     * Backend owners of Code of Conduct prompts forwarded to the client.
+     *
+     * <p>{@link net.md_5.bungee.connection.DownstreamBridge#handle(net.md_5.bungee.protocol.packet.CodeOfConduct) DownstreamBridge.handle(CodeOfConduct)}
+     * appends the sending {@link ServerConnection} to this queue immediately before forwarding the prompt. Since the
+     * client's acceptance has no identifying payload,
+     * {@link net.md_5.bungee.connection.UpstreamBridge#handle(net.md_5.bungee.protocol.packet.AcceptCodeOfConduct) UpstreamBridge.handle(AcceptCodeOfConduct)}
+     * compares it with the oldest owner and drops it if that backend is no longer active. When an interrupted
+     * configuration is restarted, obsolete owners are removed while handling the client's
+     * {@code FinishConfiguration}, so they cannot consume a later prompt's acceptance.</p>
+     */
+    @Getter
+    private final Queue<ServerConnection> codeOfConductRequests = new ArrayDeque<>( 1 );
     private final Unsafe unsafe = new Unsafe()
     {
         @Override
@@ -224,7 +255,7 @@ public final class UserConnection implements ProxiedPlayer
                 return;
             }
             Protocol encodeProtocol = ch.getEncodeProtocol();
-            if ( !encodeProtocol.TO_CLIENT.hasPacket( packet.getClass(), getPendingConnection().getVersion() ) )
+            if ( ( awaitingPlayLogin && encodeProtocol == Protocol.GAME ) || !encodeProtocol.TO_CLIENT.hasPacket( packet.getClass(), getPendingConnection().getVersion() ) )
             {
                 // we should limit this so bad api usage won't oom the server.
                 Preconditions.checkState( packetQueue.size() <= 4096, "too many queued packets" );
@@ -236,6 +267,23 @@ public final class UserConnection implements ProxiedPlayer
         } );
     }
 
+    /**
+     * Holds phase-compatible packets until the backend's play login has been sent to the client.
+     *
+     * <p>Call immediately before forwarding the clientbound {@code FinishConfiguration} packet.</p>
+     */
+    public void awaitPlayLogin()
+    {
+        awaitingPlayLogin = true;
+    }
+
+    /**
+     * Sends and removes all deferred clientbound packets on the client's event loop after the backend's play login
+     * has been sent to the client.
+     *
+     * <p>Call after changing the client's outbound protocol phase so queued packet classes are valid for the new
+     * phase. If the client channel is closed, this method sends nothing and leaves the queue untouched.</p>
+     */
     public void sendQueuedPackets()
     {
         ch.scheduleIfNecessary( () ->
@@ -244,6 +292,7 @@ public final class UserConnection implements ProxiedPlayer
             {
                 return;
             }
+            awaitingPlayLogin = false;
             DefinedPacket packet;
             while ( ( packet = packetQueue.poll() ) != null )
             {

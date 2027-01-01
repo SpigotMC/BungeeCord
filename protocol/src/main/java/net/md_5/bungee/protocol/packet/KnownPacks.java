@@ -25,7 +25,8 @@ public class KnownPacks extends DefinedPacket
     public void read(ByteBuf buf, ProtocolConstants.Direction direction, int protocolVersion)
     {
         int amount = readVarInt( buf );
-        Preconditions.checkState( amount >= 0 && ( direction == ProtocolConstants.Direction.TO_CLIENT || amount <= 64 ), "invalid known packs amount" );
+        // Vanilla allows 64, mod loaders 1024
+        Preconditions.checkState( amount >= 0 && ( direction == ProtocolConstants.Direction.TO_CLIENT || amount <= 1024 ), "invalid known packs amount" );
         List<KnownPack> packs = new ArrayList<>( amount );
         for ( int i = 0; i < amount; i++ )
         {

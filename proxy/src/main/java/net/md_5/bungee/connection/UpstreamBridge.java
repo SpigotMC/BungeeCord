@@ -27,13 +27,16 @@ import net.md_5.bungee.netty.PacketHandler;
 import net.md_5.bungee.protocol.PacketWrapper;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.packet.AcceptCodeOfConduct;
 import net.md_5.bungee.protocol.packet.Chat;
 import net.md_5.bungee.protocol.packet.ClientChat;
 import net.md_5.bungee.protocol.packet.ClientCommand;
 import net.md_5.bungee.protocol.packet.ClientSettings;
 import net.md_5.bungee.protocol.packet.CookieResponse;
 import net.md_5.bungee.protocol.packet.CustomClickAction;
+import net.md_5.bungee.protocol.packet.FinishConfiguration;
 import net.md_5.bungee.protocol.packet.KeepAlive;
+import net.md_5.bungee.protocol.packet.KnownPacks;
 import net.md_5.bungee.protocol.packet.LoginAcknowledged;
 import net.md_5.bungee.protocol.packet.LoginPayloadResponse;
 import net.md_5.bungee.protocol.packet.OptionsApplied;
@@ -103,7 +106,7 @@ public class UpstreamBridge extends PacketHandler
         if ( server != null && server.isConnected() )
         {
             Protocol serverEncode = server.getCh().getEncodeProtocol();
-            // #3527, #4010: May still have old packets from client in game state when switching server to configuration state - discard those
+            // #3527, #4010: May still have old packets from client in game state when switching server to configuration state - discard those;
             // packets which switch the protocol phase are exempt, they are what advances the server connection to the new phase
             if ( packet.protocol != serverEncode && ( packet.packet == null || packet.packet.nextProtocol() == null ) )
             {
@@ -111,6 +114,26 @@ public class UpstreamBridge extends PacketHandler
             }
         }
         return server != null || packet.packet instanceof PluginMessage || packet.packet instanceof CookieResponse || packet.packet instanceof LoginPayloadResponse;
+    }
+
+    @Override
+    public void handle(AcceptCodeOfConduct acceptCodeOfConduct) throws Exception
+    {
+        // Could be a response to a server that is no longer active
+        if ( con.getCodeOfConductRequests().poll() != con.getServer() )
+        {
+            throw CancelSendSignal.INSTANCE;
+        }
+    }
+
+    @Override
+    public void handle(KnownPacks knownPacks) throws Exception
+    {
+        // The client answers in order, so this may still be for a server it has left since
+        if ( con.getKnownPacksRequests().poll() != con.getServer() )
+        {
+            throw CancelSendSignal.INSTANCE;
+        }
     }
 
     @Override
@@ -321,7 +344,7 @@ public class UpstreamBridge extends PacketHandler
         }
 
         con.getServer().setFirstLogin( true );
-        configureServer();
+        configureServer( con );
     }
 
     @Override
@@ -336,11 +359,29 @@ public class UpstreamBridge extends PacketHandler
     @Override
     public void handle(StartConfiguration startConfiguration) throws Exception
     {
-        configureServer();
+        configureServer( con );
     }
 
-    private void configureServer()
+    @Override
+    public void handle(FinishConfiguration finishConfiguration) throws Exception
     {
+        ServerConnection server = con.getServer();
+        // The answer to a server that is left, the new one has to configure the client again
+        if ( server.isObsolete() || ( server.isConnected() && server.getCh().getEncodeProtocol() == Protocol.LOGIN ) )
+        {
+            con.getCodeOfConductRequests().removeIf( ServerConnection::isObsolete );
+            con.unsafe().sendPacket( new StartConfiguration() );
+            throw CancelSendSignal.INSTANCE;
+        }
+    }
+
+    public static void configureServer(UserConnection con)
+    {
+        if ( !con.getServer().isConnected() )
+        {
+            return;
+        }
+
         ChannelWrapper ch = con.getServer().getCh();
         if ( ch.getDecodeProtocol() == Protocol.LOGIN )
         {
