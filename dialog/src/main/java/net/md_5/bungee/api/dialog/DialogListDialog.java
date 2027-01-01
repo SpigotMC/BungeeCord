@@ -27,6 +27,7 @@ public final class DialogListDialog implements Dialog
     /**
      * The child dialogs behind each button.
      */
+    @NonNull
     private List<Dialog> dialogs;
     /**
      * The {@link ActionButton} activated when the dialog is exited.
@@ -49,7 +50,7 @@ public final class DialogListDialog implements Dialog
         this( base, Arrays.asList( dialogs ), null, null, null );
     }
 
-    public DialogListDialog(@NonNull DialogBase base, List<Dialog> dialogs, ActionButton exitAction, Integer columns, Integer buttonWidth)
+    public DialogListDialog(@NonNull DialogBase base, @NonNull List<Dialog> dialogs, ActionButton exitAction, Integer columns, Integer buttonWidth)
     {
         this.base = base;
         this.dialogs = dialogs;

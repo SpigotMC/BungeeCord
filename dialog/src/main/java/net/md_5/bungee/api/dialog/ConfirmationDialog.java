@@ -9,8 +9,7 @@ import lombok.experimental.Accessors;
 import net.md_5.bungee.api.dialog.action.ActionButton;
 
 /**
- * Represents a simple dialog with text and two actions at the bottom (default:
- * "yes", "no").
+ * Represents a simple dialog with text and two actions at the bottom ("yes", "no").
  */
 @Data
 @ToString
@@ -26,14 +25,11 @@ public final class ConfirmationDialog implements Dialog
     /**
      * The "yes" click action / bottom (appears on the left).
      */
+    @NonNull
     private ActionButton yes;
     /**
      * The "no" click action / bottom (appears on the right).
      */
+    @NonNull
     private ActionButton no;
-
-    public ConfirmationDialog(@NonNull DialogBase base)
-    {
-        this( base, null, null );
-    }
 }

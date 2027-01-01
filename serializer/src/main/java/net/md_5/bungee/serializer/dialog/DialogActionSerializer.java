@@ -37,13 +37,13 @@ public class DialogActionSerializer implements JsonDeserializer<Action>, JsonSer
     @Override
     public Action deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException
     {
-        JsonObject object = json.getAsJsonObject();
+        JsonObject object = DialogSerializer.withNamespacedType( json.getAsJsonObject() );
         String type = object.get( "type" ).getAsString();
 
         Class<? extends Action> realType = DYNAMIC.get( type );
         if ( realType == null )
         {
-            ClickEvent click = ClickEventSerializer.DIALOG.deserialize( json.getAsJsonObject(), context );
+            ClickEvent click = ClickEventSerializer.DIALOG.deserialize( object, context );
             return new StaticAction( click );
         } else
         {

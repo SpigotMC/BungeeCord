@@ -28,12 +28,11 @@ public class ActionButton
      */
     private Integer width;
     /**
-     * The action to take.
+     * The action to take, or null to only apply the dialog's after action.
      */
-    @NonNull
     private Action action;
 
-    public ActionButton(@NonNull BaseComponent label, BaseComponent tooltip, Integer width, @NonNull Action action)
+    public ActionButton(@NonNull BaseComponent label, BaseComponent tooltip, Integer width, Action action)
     {
         this.label = label;
         this.tooltip = tooltip;
@@ -41,7 +40,7 @@ public class ActionButton
         this.action = action;
     }
 
-    public ActionButton(@NonNull BaseComponent label, @NonNull Action action)
+    public ActionButton(@NonNull BaseComponent label, Action action)
     {
         this( label, null, null, action );
     }

@@ -39,7 +39,7 @@ public class TextInput extends DialogInput
      */
     private String initial;
     /**
-     * The maximum length of the input (default: 32).
+     * The maximum length of the input (default: 32, minimum: 1).
      */
     @SerializedName("max_length")
     private Integer maxLength;
@@ -65,7 +65,7 @@ public class TextInput extends DialogInput
         this.label = label;
         this.labelVisible = labelVisible;
         this.initial = initial;
-        this.maxLength = maxLength;
+        maxLength( maxLength );
         this.multiline = multiline;
     }
 
@@ -79,18 +79,27 @@ public class TextInput extends DialogInput
     {
 
         /**
-         * The maximum length of input, or null to disable any limits.
+         * The maximum number of lines, or null to disable any limits (minimum:
+         * 1).
          */
         @SerializedName("max_lines")
         private Integer maxLines;
         /**
-         * The height of this input (default: 32, minimum: 1, maximum: 512).
+         * The height of this input (default: fits the maximum number of lines,
+         * or 4 lines if there is none, minimum: 1, maximum: 512).
          */
         private Integer height;
 
         public Multiline(Integer maxLines, Integer height)
         {
             height( height ).maxLines( maxLines );
+        }
+
+        public Multiline maxLines(Integer maxLines)
+        {
+            Preconditions.checkArgument( maxLines == null || maxLines >= 1, "maxLines must be null or at least 1" );
+            this.maxLines = maxLines;
+            return this;
         }
 
         public Multiline height(Integer height)
@@ -105,6 +114,13 @@ public class TextInput extends DialogInput
     {
         Preconditions.checkArgument( width == null || ( width >= 1 && width <= 1024 ), "width must be between 1 and 1024" );
         this.width = width;
+        return this;
+    }
+
+    public TextInput maxLength(Integer maxLength)
+    {
+        Preconditions.checkArgument( maxLength == null || maxLength >= 1, "maxLength must be null or at least 1" );
+        this.maxLength = maxLength;
         return this;
     }
 }

@@ -2,6 +2,7 @@ package net.md_5.bungee.api.dialog.chat;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NonNull;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.dialog.Dialog;
 
@@ -23,12 +24,12 @@ public class ShowDialogClickEvent extends ClickEvent
      */
     private Dialog dialog;
 
-    public ShowDialogClickEvent(String reference)
+    public ShowDialogClickEvent(@NonNull String reference)
     {
         this( reference, null );
     }
 
-    public ShowDialogClickEvent(Dialog dialog)
+    public ShowDialogClickEvent(@NonNull Dialog dialog)
     {
         this( null, dialog );
     }

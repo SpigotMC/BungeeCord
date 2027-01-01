@@ -1,6 +1,7 @@
 package net.md_5.bungee.api.dialog.input;
 
 import com.google.common.base.Preconditions;
+import com.google.gson.annotations.SerializedName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NonNull;
@@ -31,6 +32,7 @@ public class NumberRangeInput extends DialogInput
      * A translate key used to display the label value (default:
      * options.generic_value).
      */
+    @SerializedName("label_format")
     private String labelFormat;
     /**
      * The start position of the slider (leftmost position).

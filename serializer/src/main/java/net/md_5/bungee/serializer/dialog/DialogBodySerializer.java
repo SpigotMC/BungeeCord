@@ -32,13 +32,13 @@ public class DialogBodySerializer implements JsonDeserializer<DialogBody>, JsonS
     @Override
     public DialogBody deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException
     {
-        JsonObject object = json.getAsJsonObject();
+        JsonObject object = DialogSerializer.withNamespacedType( json.getAsJsonObject() );
         String type = object.get( "type" ).getAsString();
 
         Class<? extends DialogBody> realType = DYNAMIC.get( type );
         Preconditions.checkArgument( realType != null, "Unknown type %s", type );
 
-        return context.deserialize( json, realType );
+        return context.deserialize( object, realType );
     }
 
     @Override

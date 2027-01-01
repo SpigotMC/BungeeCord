@@ -50,6 +50,7 @@ public class SingleOptionInput extends DialogInput
     {
         super( "minecraft:single_option", key );
         Preconditions.checkArgument( !options.isEmpty(), "At least one option must be provided" );
+        Preconditions.checkArgument( options.stream().filter( option -> Boolean.TRUE.equals( option.initial() ) ).count() <= 1, "Only one option may be initial" );
 
         width( width );
         this.label = label;

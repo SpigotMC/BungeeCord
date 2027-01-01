@@ -29,7 +29,13 @@ public class ClickEventSerializer
 
     public ClickEvent deserialize(JsonObject clickEvent, JsonDeserializationContext context) throws JsonParseException
     {
-        ClickEvent.Action action = ClickEvent.Action.valueOf( clickEvent.get( ( type == ClickType.DIALOG ) ? "type" : "action" ).getAsString().toUpperCase( Locale.ROOT ) );
+        String actionName = clickEvent.get( ( type == ClickType.DIALOG ) ? "type" : "action" ).getAsString();
+        // Dialog actions are registry names, vanilla writes minecraft:open_url where a click event has open_url
+        if ( type == ClickType.DIALOG && actionName.startsWith( "minecraft:" ) )
+        {
+            actionName = actionName.substring( "minecraft:".length() );
+        }
+        ClickEvent.Action action = ClickEvent.Action.valueOf( actionName.toUpperCase( Locale.ROOT ) );
         switch ( type )
         {
             case NEW:
