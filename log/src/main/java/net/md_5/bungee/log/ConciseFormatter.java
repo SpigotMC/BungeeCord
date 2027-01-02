@@ -2,8 +2,8 @@ package net.md_5.bungee.log;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.logging.Formatter;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -14,7 +14,7 @@ import net.md_5.bungee.api.ChatColor;
 public class ConciseFormatter extends Formatter
 {
 
-    private final DateFormat date = new SimpleDateFormat( System.getProperty( "net.md_5.bungee.log-date-format", "HH:mm:ss" ) );
+    private final DateTimeFormatter date = DateTimeFormatter.ofPattern( System.getProperty( "net.md_5.bungee.log-date-format", "HH:mm:ss" ) ).withZone( ZoneId.systemDefault() );
     private final boolean coloured;
 
     @Override
@@ -22,7 +22,7 @@ public class ConciseFormatter extends Formatter
     {
         StringBuilder formatted = new StringBuilder();
 
-        formatted.append( date.format( record.getMillis() ) );
+        date.formatTo( record.getInstant(), formatted );
         formatted.append( " [" );
         appendLevel( formatted, record.getLevel() );
         formatted.append( "] " );
