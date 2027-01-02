@@ -87,7 +87,6 @@ import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
-import org.slf4j.jul.JDK14LoggerFactory;
 
 /**
  * Main BungeeCord proxy class.
@@ -203,8 +202,7 @@ public class BungeeCord extends ProxyServer
                 .completer( new ConsoleCommandCompleter( this ) )
                 .build();
 
-        logger = new BungeeLogger( "BungeeCord", "proxy.log", consoleReader );
-        JDK14LoggerFactory.LOGGER = logger;
+        logger = new BungeeLogger( "BungeeCord", consoleReader );
 
         // Before we can set the Err and Out streams to our LoggingOutputStream we also have to remove
         // the default ConsoleHandler from the root logger, which writes to the err stream.
@@ -502,6 +500,7 @@ public class BungeeCord extends ProxyServer
         {
             handler.close();
         }
+        BungeeLogger.shutdown();
 
         // Unlock the thread before optionally calling system exit, which might invoke this function again.
         // If that happens, the system will obtain the lock, and then see that isRunning == false and return without doing anything.

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- To change this, copy it and start with -Dlog4j2.configurationFile=<file> -->
+<Configuration status="WARN">
+    <Properties>
+        <Property name="date">%d{${sys:net.md_5.bungee.log-date-format:-HH:mm:ss}}</Property>
+        <!-- The level names of java.util.logging -->
+        <Property name="level">%level{FATAL=SEVERE, ERROR=SEVERE, WARN=WARNING, DEBUG=FINE, TRACE=FINER}</Property>
+        <Property name="colours">FATAL=red bold, ERROR=red bold, WARN=yellow bold, INFO=blue bold, CONFIG=cyan bold, DEBUG=cyan bold, TRACE=cyan bold, FINEST=cyan bold</Property>
+    </Properties>
+    <!-- The levels of java.util.logging which Log4j does not have, same values as in its LevelTranslator -->
+    <CustomLevels>
+        <CustomLevel name="CONFIG" intLevel="450"/>
+        <CustomLevel name="FINEST" intLevel="700"/>
+    </CustomLevels>
+    <Appenders>
+        <ColouredConsole name="Console">
+            <!-- ANSI is off by default on Windows, but jline handles it -->
+            <PatternLayout disableAnsi="false" pattern="${date} [%highlight{${level}}{${colours}}] %msg&#10;%ex"/>
+        </ColouredConsole>
+        <!-- proxy.log.0 is the current file, as with java.util.logging. It also matches the pattern, and Log4j only
+             leaves it alone when it deletes old files if both paths start with a directory, so keep the "./" -->
+        <RollingFile name="File" fileName="./proxy.log.0" filePattern="./proxy.log.%i">
+            <PatternLayout disableAnsi="true" charset="UTF-8" pattern="${date} [${level}] %msg&#10;%ex"/>
+            <SizeBasedTriggeringPolicy size="16 MB"/>
+            <DefaultRolloverStrategy fileIndex="min" min="1" max="7"/>
+        </RollingFile>
+        <!-- What happens if the queue is full is set in log4j2.component.properties -->
+        <Async name="Async" bufferSize="32768">
+            <AppenderRef ref="Console" level="${bungee:console-level}"/>
+            <AppenderRef ref="File" level="${bungee:file-level}"/>
+        </Async>
+    </Appenders>
+    <Loggers>
+        <Root level="${bungee:root-level}">
+            <AppenderRef ref="Async"/>
+        </Root>
+    </Loggers>
+</Configuration>

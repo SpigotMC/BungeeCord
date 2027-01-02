@@ -1,16 +1,30 @@
 package net.md_5.bungee.log;
 
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
+import java.io.PrintStream;
+import java.io.Serializable;
 import java.util.regex.Pattern;
 import lombok.Data;
-import lombok.RequiredArgsConstructor;
 import net.md_5.bungee.api.ChatColor;
+import org.apache.logging.log4j.core.Appender;
+import org.apache.logging.log4j.core.Core;
+import org.apache.logging.log4j.core.Filter;
+import org.apache.logging.log4j.core.Layout;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.config.plugins.Plugin;
+import org.apache.logging.log4j.core.config.plugins.PluginAttribute;
+import org.apache.logging.log4j.core.config.plugins.PluginElement;
+import org.apache.logging.log4j.core.config.plugins.PluginFactory;
 import org.jline.jansi.Ansi;
 import org.jline.reader.LineReader;
+import org.jline.utils.AttributedString;
 
-@RequiredArgsConstructor
-public class ColouredWriter extends Handler
+/**
+ * Prints above the input line of the console.
+ */
+@Plugin(name = "ColouredConsole", category = Core.CATEGORY_NAME, elementType = Appender.ELEMENT_TYPE)
+public class ColouredWriter extends AbstractAppender
 {
 
     @Data
@@ -52,10 +66,36 @@ public class ColouredWriter extends Handler
         compile( ChatColor.RESET, Ansi.ansi().a( Ansi.Attribute.RESET ).toString() ),
     };
     //
-    private final LineReader console;
+    // Kept, because System.out is redirected to the logger later
+    private static final PrintStream STDOUT = System.out;
+    private static volatile LineReader console;
+
+    private ColouredWriter(String name, Filter filter, Layout<? extends Serializable> layout)
+    {
+        super( name, filter, layout, true, Property.EMPTY_ARRAY );
+    }
+
+    @PluginFactory
+    public static ColouredWriter create(@PluginAttribute("name") String name, @PluginElement("Filter") Filter filter, @PluginElement("Layout") Layout<? extends Serializable> layout)
+    {
+        return new ColouredWriter( name, filter, layout );
+    }
+
+    static void setConsole(LineReader reader)
+    {
+        console = reader;
+    }
 
     public void print(String s)
     {
+        if ( console == null )
+        {
+            // Log4j can be used before the console is set up
+            STDOUT.print( ChatColor.stripColor( AttributedString.stripAnsi( s ) ) );
+            STDOUT.flush();
+            return;
+        }
+
         for ( ReplacementSpecification replacement : REPLACEMENTS )
         {
             s = replacement.pattern.matcher( s ).replaceAll( replacement.replacement );
@@ -64,21 +104,8 @@ public class ColouredWriter extends Handler
     }
 
     @Override
-    public void publish(LogRecord record)
+    public void append(LogEvent event)
     {
-        if ( isLoggable( record ) )
-        {
-            print( getFormatter().format( record ) );
-        }
-    }
-
-    @Override
-    public void flush()
-    {
-    }
-
-    @Override
-    public void close() throws SecurityException
-    {
+        print( getLayout().toSerializable( event ).toString() );
     }
 }
