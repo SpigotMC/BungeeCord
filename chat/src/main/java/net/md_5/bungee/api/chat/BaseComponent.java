@@ -8,22 +8,22 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.ToString;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.chat.ComponentBuilder.FormatRetention;
 
 @Setter
-@ToString(exclude = "parent")
 @EqualsAndHashCode(exclude = "parent")
 public abstract class BaseComponent
 {
 
+    @ToStrOptions(omit = true)
     @Setter(AccessLevel.NONE)
     BaseComponent parent;
 
     /**
      * The component's style.
      */
+    @ToStrOptions(flatten = true)
     @Getter
     private ComponentStyle style = new ComponentStyle();
     /**
@@ -36,6 +36,7 @@ public abstract class BaseComponent
     /**
      * Appended components that inherit this component's formatting and events
      */
+    @ToStrOptions(order = ToStrOptions.Order.LAST)
     @Getter
     private List<BaseComponent> extra;
 
@@ -777,5 +778,11 @@ public abstract class BaseComponent
 
             builder.append( s );
         }
+    }
+
+    @Override
+    public String toString()
+    {
+        return ToStr.toString( this );
     }
 }

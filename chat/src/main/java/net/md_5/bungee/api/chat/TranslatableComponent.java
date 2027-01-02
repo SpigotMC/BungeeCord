@@ -8,14 +8,13 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lombok.ToString;
 import net.md_5.bungee.chat.TranslationRegistry;
 
 @Getter
 @Setter
-@ToString
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = true)
+@ToStrOptions(name = "Translatable")
 public final class TranslatableComponent extends BaseComponent
 {
 
@@ -25,6 +24,7 @@ public final class TranslatableComponent extends BaseComponent
      * The key into the Minecraft locale files to use for the translation. The
      * text depends on the client's locale setting. The console is always en_US
      */
+    @ToStrOptions(showIfNull = true)
     private String translate;
     /**
      * The components to substitute into the translation

@@ -21,7 +21,7 @@ public final class ComponentStyle implements Cloneable
      * The color of this style.
      * <p>
      * <b>Warning: This should be a color, not formatting code (ie,
-     * {@link ChatColor#color} should not be null).</b>
+     * {@link ChatColor#getColor()} should not be null).</b>
      */
     private ChatColor color;
     /**
@@ -223,6 +223,12 @@ public final class ComponentStyle implements Cloneable
         return color == null && shadowColor == null && font == null && bold == null
                 && italic == null && underlined == null
                 && strikethrough == null && obfuscated == null;
+    }
+
+    @Override
+    public String toString()
+    {
+        return ToStr.toString( this );
     }
 
     @Override

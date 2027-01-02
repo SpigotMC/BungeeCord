@@ -5,7 +5,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
-import lombok.ToString;
 import net.md_5.bungee.api.chat.objects.ChatObject;
 
 /**
@@ -19,11 +18,11 @@ import net.md_5.bungee.api.chat.objects.ChatObject;
  */
 @Getter
 @Setter
-@ToString
 @EqualsAndHashCode(callSuper = true)
 public final class ObjectComponent extends BaseComponent
 {
 
+    @ToStrOptions(showIfNull = true)
     private ChatObject object;
 
     /**
@@ -32,6 +31,7 @@ public final class ObjectComponent extends BaseComponent
      * <p>
      * Note: this was added in Minecraft 26.1.
      */
+    @ToStrOptions(showIfNull = true)
     private BaseComponent fallback;
 
     /**

@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.ToString;
 
 /**
  * This component processes a target selector into a pre-formatted set of
@@ -21,9 +20,9 @@ import lombok.ToString;
  */
 @Getter
 @Setter
-@ToString
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
+@ToStrOptions(name = "Selector")
 public final class SelectorComponent extends BaseComponent
 {
 
@@ -31,6 +30,7 @@ public final class SelectorComponent extends BaseComponent
      * An entity target selector (@p, @a, @r, @e, or @s) and, optionally,
      * selector arguments (e.g. @e[r=10,type=Creeper]).
      */
+    @ToStrOptions(name = "s", showIfNull = true)
     private String selector;
 
     /**
