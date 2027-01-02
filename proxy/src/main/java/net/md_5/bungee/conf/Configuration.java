@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.logging.Level;
 import javax.imageio.ImageIO;
 import lombok.Getter;
@@ -16,7 +17,6 @@ import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.api.config.ConfigurationAdapter;
 import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.config.ServerInfo;
-import net.md_5.bungee.util.CaseInsensitiveMap;
 import net.md_5.bungee.util.CaseInsensitiveSet;
 
 /**
@@ -118,7 +118,8 @@ public class Configuration implements ProxyConfig
 
         if ( servers == null )
         {
-            servers = new CaseInsensitiveMap<>( newServers );
+            servers = new ConcurrentSkipListMap<>( String.CASE_INSENSITIVE_ORDER );
+            servers.putAll( newServers );
         } else
         {
             for ( ServerInfo oldServer : servers.values() )
@@ -142,11 +143,11 @@ public class Configuration implements ProxyConfig
             for ( int i = 0; i < listener.getServerPriority().size(); i++ )
             {
                 String server = listener.getServerPriority().get( i );
-                Preconditions.checkArgument( servers.containsKey( server ), "Server %s (priority %s) is not defined", server, i );
+                Preconditions.checkArgument( server != null && servers.containsKey( server ), "Server %s (priority %s) is not defined", server, i );
             }
             for ( String server : listener.getForcedHosts().values() )
             {
-                if ( !servers.containsKey( server ) )
+                if ( server == null || !servers.containsKey( server ) )
                 {
                     ProxyServer.getInstance().getLogger().log( Level.WARNING, "Forced host server {0} is not defined", server );
                 }

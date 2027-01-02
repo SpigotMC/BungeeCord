@@ -637,7 +637,8 @@ public class BungeeCord extends ProxyServer
     @Override
     public ServerInfo getServerInfo(String name)
     {
-        return getServers().get( name );
+        // Do not throw a NPE on null names, see #4005, #4074
+        return name == null ? null : getServers().get( name );
     }
 
     @Override
