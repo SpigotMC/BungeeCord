@@ -903,6 +903,16 @@ public class DownstreamBridge extends PacketHandler
     }
 
     @Override
+    public void channelReadComplete(ChannelWrapper channel) throws Exception
+    {
+        if ( con.isConnected() )
+        {
+            // everything forwarded to the client during this read leaves with a single write
+            con.getCh().forceFlush();
+        }
+    }
+
+    @Override
     public String toString()
     {
         return "[" + con.getName() + "] <-> DownstreamBridge <-> [" + server.getInfo().getName() + "]";
