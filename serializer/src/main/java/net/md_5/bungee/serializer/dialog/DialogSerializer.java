@@ -3,6 +3,7 @@ package net.md_5.bungee.serializer.dialog;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
@@ -71,7 +72,7 @@ public class DialogSerializer implements JsonDeserializer<Dialog>, JsonSerialize
     @Override
     public Dialog deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException
     {
-        JsonObject object = json.getAsJsonObject();
+        JsonObject object = withNamespacedType( json.getAsJsonObject() );
 
         String type = object.get( "type" ).getAsString();
 
@@ -86,12 +87,53 @@ public class DialogSerializer implements JsonDeserializer<Dialog>, JsonSerialize
             throw new JsonParseException( "Unknown type " + type );
         }
 
-        Dialog dialog = context.deserialize( json, realType );
+        Dialog dialog = context.deserialize( withList( object, "dialogs" ), realType );
 
-        DialogBase base = context.deserialize( json, DialogBase.class );
+        DialogBase base = context.deserialize( withList( object, "body" ), DialogBase.class );
         dialog.setBase( base );
 
         return dialog;
+    }
+
+    /**
+     * Gives the JSON of a dialog, body, input or action with its type as vanilla writes it, with namespace.
+     *
+     * @param object JSON of the element, vanilla also accepts its type without or with an empty namespace
+     * @return the same JSON if the type has a namespace, otherwise a copy with the namespace added
+     */
+    static JsonObject withNamespacedType(JsonObject object)
+    {
+        String type = object.get( "type" ).getAsString();
+        int separator = type.indexOf( ':' );
+        if ( separator > 0 )
+        {
+            return object;
+        }
+
+        // Changed on a copy, the JSON belongs to the caller
+        JsonObject copy = new JsonObject();
+        copy.asMap().putAll( object.asMap() );
+        copy.addProperty( "type", "minecraft:" + type.substring( separator + 1 ) );
+        return copy;
+    }
+
+    // Vanilla writes a body or dialog list of a single element as that element, without the list around it
+    private static JsonObject withList(JsonObject object, String key)
+    {
+        JsonElement element = object.get( key );
+        if ( element == null || !element.isJsonObject() )
+        {
+            return object;
+        }
+
+        JsonArray list = new JsonArray();
+        list.add( element );
+
+        // Changed on a copy, the JSON belongs to the caller
+        JsonObject copy = new JsonObject();
+        copy.asMap().putAll( object.asMap() );
+        copy.add( key, list );
+        return copy;
     }
 
     @Override

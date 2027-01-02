@@ -3,6 +3,7 @@ package net.md_5.bungee.serializer.dialog;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
@@ -38,13 +39,43 @@ public class DialogInputSerializer implements JsonDeserializer<DialogInput>, Jso
     @Override
     public DialogInput deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException
     {
-        JsonObject object = json.getAsJsonObject();
+        JsonObject object = DialogSerializer.withNamespacedType( json.getAsJsonObject() );
         String type = object.get( "type" ).getAsString();
 
         Class<? extends DialogInput> realType = DYNAMIC.get( type );
         Preconditions.checkArgument( realType != null, "Unknown type %s", type );
 
-        return context.deserialize( json, realType );
+        return context.deserialize( withOptionObjects( object ), realType );
+    }
+
+    // Vanilla accepts an option that is only a string, it is then an option with that id and nothing else
+    private static JsonObject withOptionObjects(JsonObject object)
+    {
+        JsonElement options = object.get( "options" );
+        if ( options == null || !options.isJsonArray() )
+        {
+            return object;
+        }
+
+        JsonArray optionList = new JsonArray();
+        for ( JsonElement option : options.getAsJsonArray() )
+        {
+            if ( option.isJsonPrimitive() )
+            {
+                JsonObject idOnly = new JsonObject();
+                idOnly.add( "id", option );
+                optionList.add( idOnly );
+            } else
+            {
+                optionList.add( option );
+            }
+        }
+
+        // Changed on a copy, the JSON belongs to the caller
+        JsonObject copy = new JsonObject();
+        copy.asMap().putAll( object.asMap() );
+        copy.add( "options", optionList );
+        return copy;
     }
 
     @Override

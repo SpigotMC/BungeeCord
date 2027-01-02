@@ -23,11 +23,6 @@ public final class ServerLinksDialog implements Dialog
     @Accessors(fluent = false)
     private DialogBase base;
     /**
-     * The optional {@link ActionButton} for this dialog.
-     */
-    @SerializedName("action")
-    private ActionButton action;
-    /**
      * The {@link ActionButton} activated when the dialog is exited.
      */
     @SerializedName("exit_action")
@@ -48,10 +43,10 @@ public final class ServerLinksDialog implements Dialog
         this( base, null, null, null );
     }
 
-    public ServerLinksDialog(@NonNull DialogBase base, ActionButton action, Integer columns, Integer buttonWidth)
+    public ServerLinksDialog(@NonNull DialogBase base, ActionButton exitAction, Integer columns, Integer buttonWidth)
     {
         this.base = base;
-        this.action = action;
+        this.exitAction = exitAction;
         columns( columns );
         buttonWidth( buttonWidth );
     }
