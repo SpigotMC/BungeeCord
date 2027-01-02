@@ -122,7 +122,11 @@ public class DownstreamBridge extends PacketHandler
     public void disconnected(ChannelWrapper channel) throws Exception
     {
         // We lost connection to the server
-        server.getInfo().removePlayer( con );
+        if ( con.getServer() == server )
+        {
+            // otherwise already removed by the switch, and the player could be back on it
+            server.getInfo().removePlayer( con );
+        }
         if ( bungee.getReconnectHandler() != null )
         {
             bungee.getReconnectHandler().setServer( con );
@@ -651,7 +655,8 @@ public class DownstreamBridge extends PacketHandler
                 byte[] b = out.toByteArray();
                 if ( b.length != 0 )
                 {
-                    server.sendData( PluginMessage.BUNGEE_CHANNEL_LEGACY, b );
+                    // not with sendData, the server can ask during the configuration and wait for the reply
+                    server.sendPacketQueued( new PluginMessage( PluginMessage.BUNGEE_CHANNEL_LEGACY, b, server.isForgeServer() ) );
                 }
             }
 

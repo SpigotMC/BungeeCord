@@ -312,6 +312,7 @@ public class ServerConnector extends PacketHandler
                 ch.write( packetQueue.poll() );
             }
         }
+        server.sendLoginQueue();
 
         Set<String> registeredChannels = user.getPendingConnection().getRegisteredChannels();
         if ( !registeredChannels.isEmpty() )
@@ -472,15 +473,20 @@ public class ServerConnector extends PacketHandler
             user.getServer().disconnect( "Quitting" );
         }
 
-        // Add to new server
-        // TODO: Move this to the connected() method of DownstreamBridge
-        target.addPlayer( user );
         user.getPendingConnects().remove( target );
         user.setServerJoinQueue( null );
         user.setDimensionChange( false );
 
-        ServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
+        BungeeServerInfo from = ( user.getServer() == null ) ? null : user.getServer().getInfo();
+        // In this order, so that players are only listed on the server they are on
+        if ( from != null )
+        {
+            from.removePlayer( user );
+        }
         user.setServer( server );
+        // Add to new server
+        // TODO: Move this to the connected() method of DownstreamBridge
+        target.addPlayer( user );
         ch.getHandle().pipeline().get( HandlerBoss.class ).setHandler( new DownstreamBridge( bungee, user, server ) );
 
         bungee.getPluginManager().callEvent( new ServerSwitchEvent( user, from ) );
