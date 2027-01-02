@@ -364,7 +364,7 @@ public class DownstreamBridge extends PacketHandler
                     {
                         // Read data from server
                         String channel = in.readUTF();
-                        short len = in.readShort();
+                        int len = in.readUnsignedShort();
                         byte[] data = new byte[ len ];
                         in.readFully( data );
 
@@ -374,7 +374,12 @@ public class DownstreamBridge extends PacketHandler
                         out.write( data );
                         byte[] payload = out.toByteArray();
 
-                        target.getServer().sendData( PluginMessage.BUNGEE_CHANNEL_LEGACY, payload );
+                        Server targetServer = target.getServer();
+                        // null while the target is still joining, and servers kick the player for larger payloads
+                        if ( targetServer != null && payload.length <= Short.MAX_VALUE )
+                        {
+                            targetServer.sendData( PluginMessage.BUNGEE_CHANNEL_LEGACY, payload );
+                        }
                     }
 
                     // Null out stream, important as we don't want to send to ourselves
@@ -386,7 +391,7 @@ public class DownstreamBridge extends PacketHandler
                     // Read data from server
                     String target = in.readUTF();
                     String channel = in.readUTF();
-                    short len = in.readShort();
+                    int len = in.readUnsignedShort();
                     byte[] data = new byte[ len ];
                     in.readFully( data );
 
@@ -398,6 +403,12 @@ public class DownstreamBridge extends PacketHandler
 
                     // Null out stream, important as we don't want to send to ourselves
                     out = null;
+
+                    if ( payload.length > Short.MAX_VALUE )
+                    {
+                        // servers kick the player for larger payloads
+                        break;
+                    }
 
                     switch ( target )
                     {
