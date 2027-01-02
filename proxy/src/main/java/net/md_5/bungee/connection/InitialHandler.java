@@ -54,6 +54,7 @@ import net.md_5.bungee.api.event.PostLoginEvent;
 import net.md_5.bungee.api.event.PreLoginEvent;
 import net.md_5.bungee.api.event.ProxyPingEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
+import net.md_5.bungee.connection.pack.ResourcePackHandler;
 import net.md_5.bungee.http.HttpClient;
 import net.md_5.bungee.jni.cipher.BungeeCipher;
 import net.md_5.bungee.netty.ChannelWrapper;
@@ -697,6 +698,7 @@ public class InitialHandler extends PacketHandler implements PendingConnection
                 }
 
                 userCon = new UserConnection( bungee, ch, getName(), InitialHandler.this );
+                userCon.setResourcePackHandler( ResourcePackHandler.createFor( userCon, bungee ) );
                 userCon.setCompressionThreshold( BungeeCord.getInstance().config.getCompressionThreshold() );
 
                 if ( getVersion() < ProtocolConstants.MINECRAFT_1_20_2 )

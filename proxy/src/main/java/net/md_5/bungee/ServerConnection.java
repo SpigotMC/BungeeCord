@@ -4,7 +4,10 @@ import com.google.common.base.Preconditions;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.Queue;
+import java.util.Set;
+import java.util.UUID;
 import lombok.Data;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,11 @@ public class ServerConnection implements Server
     @Getter
     @Setter
     private boolean firstLogin;
+    /**
+     * Ids of all resource packs the server has offered (1.20.3+).
+     */
+    @Getter
+    private final Set<UUID> offeredPacks = new HashSet<>();
 
     private final Unsafe unsafe = new Unsafe()
     {
