@@ -5,12 +5,13 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.ChatSerializer;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
+import net.md_5.bungee.protocol.util.TagUtil;
 
 @Data
 @NoArgsConstructor
@@ -19,14 +20,14 @@ import net.md_5.bungee.protocol.ProtocolConstants;
 public class Kick extends DefinedPacket
 {
 
-    private BaseComponent message;
+    private ChatHolderEither message;
 
     @Override
     public void read(ByteBuf buf, Protocol protocol, ProtocolConstants.Direction direction, int protocolVersion)
     {
         if ( protocol == Protocol.LOGIN )
         {
-            message = ChatSerializer.forVersion( protocolVersion ).deserialize( readString( buf ) );
+            message = ChatHolderEither.from( readString( buf ), protocolVersion );
         } else
         {
             message = readBaseComponent( buf, protocolVersion );
@@ -38,7 +39,13 @@ public class Kick extends DefinedPacket
     {
         if ( protocol == Protocol.LOGIN )
         {
-            writeString( ChatSerializer.forVersion( protocolVersion ).toString( message ), buf );
+            if ( message.hasDeserialized() )
+            {
+                writeString( ChatSerializer.forVersion( protocolVersion ).toString( message.get() ), buf );
+            } else
+            {
+                writeString( message.original().getLeftOrCompute( (nbt) -> ChatSerializer.forVersion( protocolVersion ).toString( TagUtil.toJson( nbt ) ) ), buf );
+            }
         } else
         {
             writeBaseComponent( message, buf, protocolVersion );

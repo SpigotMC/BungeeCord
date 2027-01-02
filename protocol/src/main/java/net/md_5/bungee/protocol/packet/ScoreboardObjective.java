@@ -6,12 +6,14 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.chat.VersionedComponentSerializer;
 import net.md_5.bungee.protocol.AbstractPacketHandler;
 import net.md_5.bungee.protocol.DefinedPacket;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.data.NumberFormat;
+import net.md_5.bungee.protocol.util.ChatHolderEither;
 import net.md_5.bungee.protocol.util.Either;
+import net.md_5.bungee.protocol.util.TagUtil;
 
 @Data
 @NoArgsConstructor
@@ -21,7 +23,7 @@ public class ScoreboardObjective extends DefinedPacket
 {
 
     private String name;
-    private Either<String, BaseComponent> value;
+    private Either<String, ChatHolderEither> value;
     private HealthDisplay type;
     /**
      * 0 to create, 1 to remove, 2 to update display text.
@@ -78,6 +80,27 @@ public class ScoreboardObjective extends DefinedPacket
     public void handle(AbstractPacketHandler handler) throws Exception
     {
         handler.handle( this );
+    }
+
+    /**
+     * Returns the scoreboard objective display value as a string, converting potential rich chat (json/nbt) to a
+     * string representation using the provided serializer
+     *
+     * @param serializer the serializer used to convert rich chat data to its string representation
+     * @return the string representation of the objective display value
+     */
+    public String getValueString(VersionedComponentSerializer serializer)
+    {
+        return value.getLeftOrCompute( chatEither ->
+        {
+            if ( chatEither.hasDeserialized() )
+            {
+                return serializer.toString( chatEither.get() );
+            } else
+            {
+                return chatEither.original().getLeftOrCompute( (nbt) -> serializer.toString( TagUtil.toJson( nbt ) ) );
+            }
+        } );
     }
 
     public enum HealthDisplay
