@@ -33,6 +33,7 @@ public class ServerConnection implements Server
     @Getter
     private final Queue<KeepAliveData> keepAlives = new ArrayDeque<>();
     private final Queue<DefinedPacket> packetQueue = new ArrayDeque<>();
+    private final Queue<DefinedPacket> loginQueue = new ArrayDeque<>();
     @Getter
     @Setter
     private boolean firstLogin;
@@ -98,7 +99,42 @@ public class ServerConnection implements Server
     @Override
     public void sendData(String channel, byte[] data)
     {
-        sendPacketQueued( new PluginMessage( channel, data, forgeServer ) );
+        PluginMessage message = new PluginMessage( channel, data, forgeServer );
+        if ( !channel.equals( PluginMessage.BUNGEE_CHANNEL_LEGACY ) )
+        {
+            // other channels can be meant for the configuration
+            sendPacketQueued( message );
+            return;
+        }
+
+        ch.scheduleIfNecessary( () ->
+        {
+            if ( ch.isClosed() )
+            {
+                return;
+            }
+            // keep the order if there are older ones
+            if ( ch.getEncodeProtocol() == Protocol.GAME && loginQueue.isEmpty() )
+            {
+                unsafe().sendPacket( message );
+            } else
+            {
+                Preconditions.checkState( loginQueue.size() <= 4096, "too many queued packets" );
+                loginQueue.add( message );
+            }
+        } );
+    }
+
+    /**
+     * Sends the data held back until the player is in game on the server.
+     */
+    public void sendLoginQueue()
+    {
+        DefinedPacket packet;
+        while ( ( packet = loginQueue.poll() ) != null )
+        {
+            unsafe().sendPacket( packet );
+        }
     }
 
     @Override
