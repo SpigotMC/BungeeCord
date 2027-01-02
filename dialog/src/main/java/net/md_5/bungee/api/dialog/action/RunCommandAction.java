@@ -45,8 +45,8 @@ public class RunCommandAction implements Action
         while ( start != -1 )
         {
             int end = template.indexOf( ')', start );
-            // Only ASCII is checked, which other characters are letters differs with the Java version of the client
-            if ( end == -1 || !template.substring( start + 2, end ).chars().allMatch( c -> c > 127 || Character.isLetterOrDigit( c ) || c == '_' ) )
+            // Not fully accurate, the result of isLetterOrDigit depends on the Java version, so the client may differ
+            if ( end == -1 || !template.substring( start + 2, end ).chars().allMatch( c -> Character.isLetterOrDigit( c ) || c == '_' ) )
             {
                 return false;
             }
