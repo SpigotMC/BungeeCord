@@ -44,7 +44,6 @@
         <module>proxy</module>
         <module>query</module>
         <module>serializer</module>
-        <module>slf4j</module>
         <module>native</module>
         <module>nbt</module>
     </modules>
@@ -76,6 +75,7 @@
 
     <properties>
         <build.number>unknown</build.number>
+        <log4j.version>2.26.1</log4j.version>
         <lombok.version>1.18.48</lombok.version>
         <maven.build.timestamp.format>yyyyMMdd</maven.build.timestamp.format>
         <maven.compiler.release>17</maven.compiler.release>
