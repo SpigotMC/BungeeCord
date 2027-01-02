@@ -58,7 +58,7 @@ public class PlayerListItemUpdate extends DefinedPacket
                     case UPDATE_DISPLAY_NAME:
                         if ( buf.readBoolean() )
                         {
-                            item.displayName = DefinedPacket.readBaseComponent( buf, protocolVersion );
+                            item.displayName = readComponentHolder( buf, protocolVersion );
                         }
                         break;
                     case UPDATE_LIST_ORDER:
@@ -112,7 +112,7 @@ public class PlayerListItemUpdate extends DefinedPacket
                         buf.writeBoolean( item.displayName != null );
                         if ( item.displayName != null )
                         {
-                            DefinedPacket.writeBaseComponent( item.displayName, buf, protocolVersion );
+                            writeComponentHolder( item.displayName, buf, protocolVersion );
                         }
                         break;
                     case UPDATE_LIST_ORDER:

@@ -103,6 +103,101 @@ public interface Tag
     }
 
     /**
+     * Skips a {@link Tag} of the specified tag type without deserializing it.
+     *
+     * @param id the nbt type
+     * @param input the input to skip the tag in, it must not skip past its end
+     * as a FileInputStream can, or truncated tags go unnoticed
+     * @param limiter the limiter for this skip operation, only its depth limit
+     * applies as nothing is allocated
+     * @throws IOException if an exception occurs during io operations
+     */
+    static void skipById(byte id, DataInput input, NBTLimiter limiter) throws IOException
+    {
+        switch ( id )
+        {
+            case END:
+                break;
+            case BYTE:
+                skipFully( input, Byte.BYTES );
+                break;
+            case SHORT:
+                skipFully( input, Short.BYTES );
+                break;
+            case INT:
+            case FLOAT:
+                skipFully( input, Integer.BYTES );
+                break;
+            case LONG:
+            case DOUBLE:
+                skipFully( input, Long.BYTES );
+                break;
+            case BYTE_ARRAY:
+                skipFully( input, readLength( input ) );
+                break;
+            case STRING:
+                skipFully( input, input.readUnsignedShort() );
+                break;
+            case LIST:
+                limiter.push();
+                byte listType = input.readByte();
+                int length = readLength( input );
+                if ( listType == END && length > 0 )
+                {
+                    throw new NBTFormatException( "Missing type in ListTag" );
+                }
+                for ( int i = 0; i < length; i++ )
+                {
+                    skipById( listType, input, limiter );
+                }
+                limiter.pop();
+                break;
+            case COMPOUND:
+                limiter.push();
+                for ( byte type; ( type = input.readByte() ) != END; )
+                {
+                    skipFully( input, input.readUnsignedShort() );
+                    skipById( type, input, limiter );
+                }
+                limiter.pop();
+                break;
+            case INT_ARRAY:
+                skipFully( input, (long) readLength( input ) * Integer.BYTES );
+                break;
+            case LONG_ARRAY:
+                skipFully( input, (long) readLength( input ) * Long.BYTES );
+                break;
+            default:
+                throw new NBTFormatException( "Invalid tag id: " + id );
+        }
+    }
+
+    private static int readLength(DataInput input) throws IOException
+    {
+        int length = input.readInt();
+        if ( length < 0 )
+        {
+            throw new NBTFormatException( "Length cannot be negative" );
+        }
+        return length;
+    }
+
+    private static void skipFully(DataInput input, long bytes) throws IOException
+    {
+        while ( bytes > 0 )
+        {
+            int skipped = input.skipBytes( (int) Math.min( bytes, Integer.MAX_VALUE ) );
+            if ( skipped <= 0 )
+            {
+                // skipBytes may return 0 before the end, readByte then either consumes a byte or throws EOFException
+                input.readByte();
+                skipped = 1;
+            }
+            bytes -= skipped;
+        }
+    }
+
+    /**
      * Reads a {@link NamedTag} from the given {@link DataInput}, with
      * limitations of the {@link NBTLimiter}.
      *
