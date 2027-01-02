@@ -29,17 +29,17 @@ public class AsyncEvent<T> extends Event
     private final Callback<T> done;
     private final Map<Plugin, AtomicInteger> intents = new ConcurrentHashMap<>();
     private final AtomicBoolean fired = new AtomicBoolean();
-    private final AtomicInteger latch = new AtomicInteger();
+    private final AtomicInteger latch = new AtomicInteger( 1 );
 
     @Override
     @SuppressWarnings("unchecked")
     public void postCall()
     {
-        if ( latch.get() == 0 )
+        fired.set( true );
+        if ( latch.decrementAndGet() == 0 )
         {
             done.done( (T) this, null );
         }
-        fired.set( true );
     }
 
     /**
@@ -76,18 +76,10 @@ public class AsyncEvent<T> extends Event
     public void completeIntent(Plugin plugin)
     {
         AtomicInteger intentCount = intents.get( plugin );
-        Preconditions.checkState( intentCount != null && intentCount.get() > 0, "Plugin %s has not registered intents for event %s", plugin, this );
-
-        intentCount.decrementAndGet();
-        if ( fired.get() )
+        Preconditions.checkState( intentCount != null && intentCount.getAndDecrement() > 0, "Plugin %s has not registered intents for event %s", plugin, this );
+        if ( latch.decrementAndGet() == 0 )
         {
-            if ( latch.decrementAndGet() == 0 )
-            {
-                done.done( (T) this, null );
-            }
-        } else
-        {
-            latch.decrementAndGet();
+            done.done( (T) this, null );
         }
     }
 }
