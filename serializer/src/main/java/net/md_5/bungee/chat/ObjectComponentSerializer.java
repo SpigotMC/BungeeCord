@@ -29,8 +29,10 @@ public class ObjectComponentSerializer extends BaseComponentSerializer implement
     {
         JsonObject object = json.getAsJsonObject();
 
-        String sprite = object.has( "sprite" ) ? object.get( "sprite" ).getAsString() : null;
-        String atlas = object.has( "atlas" ) ? object.get( "atlas" ).getAsString() : null;
+        JsonElement spriteJson = object.get( "sprite" );
+        String sprite = spriteJson != null ? spriteJson.getAsString() : null;
+        JsonElement atlasJson = object.get( "atlas" );
+        String atlas = atlasJson != null ? atlasJson.getAsString() : null;
 
         if ( sprite != null )
         {
@@ -45,13 +47,17 @@ public class ObjectComponentSerializer extends BaseComponentSerializer implement
             String name = null;
             UUID uuid = null;
             Property[] properties = null;
-            Boolean hat = object.has( "hat" ) ? object.get( "hat" ).getAsBoolean() : null;
+            JsonElement hatJson = object.get( "hat" );
+            Boolean hat = hatJson != null ? hatJson.getAsBoolean() : null;
             if ( player.isJsonObject() )
             {
                 JsonObject playerObj = player.getAsJsonObject();
-                validateName( name = playerObj.has( "name" ) ? playerObj.get( "name" ).getAsString() : null );
-                uuid = playerObj.has( "id" ) ? parseUUID( context.deserialize( playerObj.get( "id" ), int[].class ) ) : null;
-                properties = playerObj.has( "properties" ) ? context.deserialize( playerObj.get( "properties" ), Property[].class ) : null;
+                JsonElement nameJson = playerObj.get( "name" );
+                validateName( name = nameJson != null ? nameJson.getAsString() : null );
+                JsonElement idJson = playerObj.get( "id" );
+                uuid = idJson != null ? parseUUID( context.deserialize( idJson, int[].class ) ) : null;
+                JsonElement propertiesJson = playerObj.get( "properties" );
+                properties = propertiesJson != null ? context.deserialize( propertiesJson, Property[].class ) : null;
             } else if ( player.isJsonPrimitive() )
             {
                 validateName( name = player.getAsString() );

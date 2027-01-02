@@ -48,27 +48,34 @@ public class ClickEventSerializer
                     case SHOW_DIALOG:
                         return context.deserialize( clickEvent.get( "dialog" ), ShowDialogClickEvent.class );
                     case CUSTOM:
-                        return new ClickEventCustom( clickEvent.get( "id" ).getAsString(), ( clickEvent.has( "payload" ) ) ? clickEvent.get( "payload" ).getAsString() : null );
+                        String id = clickEvent.get( "id" ).getAsString();
+                        JsonElement payload = clickEvent.get( "payload" );
+                        return new ClickEventCustom( id, payload != null ? payload.getAsString() : null );
                     default:
-                        return new ClickEvent( action, ( clickEvent.has( "value" ) ) ? clickEvent.get( "value" ).getAsString() : "" );
+                        return deserializeValue( action, clickEvent );
                 }
             case OLD:
-                return new ClickEvent( action, ( clickEvent.has( "value" ) ) ? clickEvent.get( "value" ).getAsString() : "" );
+                return deserializeValue( action, clickEvent );
             default:
                 throw new IllegalArgumentException( "Unknown serializer type" );
         }
     }
 
+    private static ClickEvent deserializeValue(ClickEvent.Action action, JsonObject clickEvent)
+    {
+        JsonElement value = clickEvent.get( "value" );
+        return new ClickEvent( action, value != null ? value.getAsString() : "" );
+    }
+
     public JsonElement serialize(ClickEvent src, JsonSerializationContext context)
     {
         JsonObject clickEvent = new JsonObject();
-        String actionName = src.getAction().toString().toLowerCase( Locale.ROOT );
-        clickEvent.addProperty( ( type == ClickType.DIALOG ) ? "type" : "action", actionName.toLowerCase( Locale.ROOT ) );
+        ClickEvent.Action action = src.getAction();
+        clickEvent.addProperty( ( type == ClickType.DIALOG ) ? "type" : "action", action.toString().toLowerCase( Locale.ROOT ) );
         switch ( type )
         {
             case NEW:
             case DIALOG:
-                ClickEvent.Action action = ClickEvent.Action.valueOf( actionName.toUpperCase( Locale.ROOT ) );
                 switch ( action )
                 {
                     case OPEN_URL:

@@ -72,7 +72,7 @@ public final class TranslatableComponent extends BaseComponent
         setTranslate( translate );
         if ( with != null && with.length != 0 )
         {
-            List<BaseComponent> temp = new ArrayList<BaseComponent>();
+            List<BaseComponent> temp = new ArrayList<>( with.length );
             for ( Object w : with )
             {
                 if ( w instanceof BaseComponent )
@@ -181,7 +181,7 @@ public final class TranslatableComponent extends BaseComponent
         Matcher matcher = FORMAT.matcher( trans );
         int position = 0;
         int i = 0;
-        while ( matcher.find( position ) )
+        while ( matcher.find() )
         {
             int pos = matcher.start();
             if ( pos != position )
